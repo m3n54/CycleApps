@@ -154,5 +154,166 @@ void main() {
       }
     }
   });
+
+  test('sendInteraction and replyInteraction store UTC ISO-8601 timestamps', () async {
+    final sentAt = DateTime.utc(2026, 10, 17, 3, 30);
+    final repliedAt = DateTime.utc(2026, 10, 17, 3, 35);
+
+    final id = await repo.sendInteraction(
+      profileId: 'p1',
+      senderUid: 'u2',
+      senderName: 'Menza',
+      emoji: '🧋',
+      text: 'Boba',
+      now: sentAt.toLocal(),
+    );
+
+    final createdDoc = await db.doc('profiles/p1/interactions/$id').get();
+    expect(createdDoc.data()?['createdAt'], sentAt.toIso8601String());
+    expect((createdDoc.data()?['createdAt'] as String).endsWith('Z'), isTrue);
+
+    var profileDoc = await db.doc('profiles/p1').get();
+    expect(profileDoc.data()?['lastInteraction']?['createdAt'], sentAt.toIso8601String());
+
+    await repo.replyInteraction(
+      profileId: 'p1',
+      interactionId: id,
+      replyEmoji: '💖',
+      replyText: 'Makasih',
+      now: repliedAt.toLocal(),
+    );
+
+    final repliedDoc = await db.doc('profiles/p1/interactions/$id').get();
+    expect(repliedDoc.data()?['repliedAt'], repliedAt.toIso8601String());
+    expect((repliedDoc.data()?['repliedAt'] as String).endsWith('Z'), isTrue);
+
+    profileDoc = await db.doc('profiles/p1').get();
+    expect(profileDoc.data()?['lastInteraction']?['repliedAt'], repliedAt.toIso8601String());
+    expect(profileDoc.data()?['lastInteraction']?['replyEmoji'], '💖');
+  });
+
+  test('replyInteraction does not overwrite lastInteraction if newer interaction exists', () async {
+    final firstId = await repo.sendInteraction(
+      profileId: 'p1',
+      senderUid: 'u2',
+      senderName: 'Menza',
+      emoji: '🧋',
+      text: 'Pertama',
+      now: DateTime.utc(2026, 10, 17, 1, 0),
+    );
+    final secondId = await repo.sendInteraction(
+      profileId: 'p1',
+      senderUid: 'u2',
+      senderName: 'Menza',
+      emoji: '🧸',
+      text: 'Kedua',
+      now: DateTime.utc(2026, 10, 17, 2, 0),
+    );
+
+    await repo.replyInteraction(
+      profileId: 'p1',
+      interactionId: firstId,
+      replyEmoji: '💖',
+      replyText: 'Balas pertama',
+    );
+
+    final profileDoc = await db.doc('profiles/p1').get();
+    expect(profileDoc.data()?['lastInteraction']?['id'], secondId);
+    expect(profileDoc.data()?['lastInteraction']?['replyEmoji'], isNull);
+
+    final firstDoc = await db.doc('profiles/p1/interactions/$firstId').get();
+    expect(firstDoc.data()?['replyEmoji'], '💖');
+  });
+
+  test('deleteCustomSticker preserves other stickers and ignores missing id', () async {
+    const sticker1 = CustomCoupleSticker(id: 's1', emoji: '🍜', text: 'Mie ayam');
+    const sticker2 = CustomCoupleSticker(id: 's2', emoji: '🧋', text: 'Boba');
+
+    await repo.addCustomSticker(profileId: 'p1', sticker: sticker1);
+    await repo.addCustomSticker(profileId: 'p1', sticker: sticker2);
+
+    await repo.deleteCustomSticker(profileId: 'p1', stickerId: 'missing');
+    var profileDoc = await db.doc('profiles/p1').get();
+    expect((profileDoc.data()?['customStickers'] as List).length, 2);
+
+    await repo.deleteCustomSticker(profileId: 'p1', stickerId: 's1');
+    profileDoc = await db.doc('profiles/p1').get();
+    final remaining = profileDoc.data()?['customStickers'] as List;
+    expect(remaining.length, 1);
+    expect((remaining.single as Map)['id'], 's2');
+  });
+
+  test('markInteractionsAsRead chunks updates across batches when exceeding 450 docs', () async {
+    final seedBatch1 = db.batch();
+    for (var i = 0; i < 460; i++) {
+      final ref = db.collection('profiles/p1/interactions').doc('partner_$i');
+      seedBatch1.set(ref, {
+        'senderUid': 'u1',
+        'senderName': 'Nata',
+        'emoji': '💗',
+        'text': 'Pesan $i',
+        'createdAt': DateTime.utc(2026, 10, 17, 0, 0, 0, i).toIso8601String(),
+        'isRead': false,
+      });
+    }
+    seedBatch1.set(db.doc('profiles/p1/interactions/own_unread'), {
+      'senderUid': 'u2',
+      'senderName': 'Menza',
+      'emoji': '🧸',
+      'text': 'Own msg',
+      'createdAt': DateTime.utc(2026, 10, 17, 1).toIso8601String(),
+      'isRead': false,
+    });
+    await seedBatch1.commit();
+
+    final updatedCount = await repo.markInteractionsAsRead(
+      profileId: 'p1',
+      readerUid: 'u2',
+    );
+    expect(updatedCount, 460);
+
+    final firstPartnerDoc = await db.doc('profiles/p1/interactions/partner_0').get();
+    final lastPartnerDoc = await db.doc('profiles/p1/interactions/partner_459').get();
+    final ownDoc = await db.doc('profiles/p1/interactions/own_unread').get();
+    expect(firstPartnerDoc.data()?['isRead'], isTrue);
+    expect(lastPartnerDoc.data()?['isRead'], isTrue);
+    expect(ownDoc.data()?['isRead'], isFalse);
+  });
+
+  test('watchInteractions returns more than 50 interactions under default limit and caps at 200', () async {
+    final batch = db.batch();
+    for (var i = 0; i < 60; i++) {
+      final ref = db.collection('profiles/p1/interactions').doc('m_$i');
+      batch.set(ref, {
+        'senderUid': 'u1',
+        'senderName': 'Nata',
+        'emoji': '💗',
+        'text': 'Pesan $i',
+        'createdAt': DateTime.utc(2026, 10, 1).add(Duration(minutes: i)).toIso8601String(),
+        'isRead': false,
+      });
+    }
+    await batch.commit();
+
+    final list60 = await repo.watchInteractions('p1').first;
+    expect(list60.length, 60);
+
+    final extraBatch = db.batch();
+    for (var i = 60; i < 205; i++) {
+      final ref = db.collection('profiles/p1/interactions').doc('m_$i');
+      extraBatch.set(ref, {
+        'senderUid': 'u1',
+        'senderName': 'Nata',
+        'emoji': '💗',
+        'text': 'Pesan $i',
+        'createdAt': DateTime.utc(2026, 10, 1).add(Duration(minutes: i)).toIso8601String(),
+        'isRead': false,
+      });
+    }
+    await extraBatch.commit();
+
+    final capped = await repo.watchInteractions('p1').first;
+    expect(capped.length, 200);
+  });
 }
 

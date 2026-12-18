@@ -2,6 +2,9 @@ import 'cycle_phase.dart';
 import 'date_key.dart';
 import 'day_entry.dart';
 
+const cycleDisclaimer =
+    'Prediksi hanya perkiraan berdasarkan riwayat, bukan alat kontrasepsi atau diagnosis medis.';
+
 class Period {
   const Period(this.start, this.end);
   final DateTime start;
@@ -76,7 +79,11 @@ class CyclePredictor {
   static const lutealDays = 14;
 
   static List<Period> detectPeriods(Iterable<DayEntry> entries) {
-    final days = entries.where((e) => e.isPeriodDay).map((e) => parseDateKey(e.date)).toList()
+    final days = entries
+        .where((e) => e.isPeriodDay)
+        .map((e) => tryParseDateKey(e.date))
+        .whereType<DateTime>()
+        .toList()
       ..sort();
     final periods = <Period>[];
     for (final day in days) {
@@ -92,7 +99,6 @@ class CyclePredictor {
 
   static CyclePrediction predict({
     required Iterable<DayEntry> entries,
-    required DateTime today,
     int defaultCycleLength = 28,
     int defaultPeriodLength = 5,
   }) {

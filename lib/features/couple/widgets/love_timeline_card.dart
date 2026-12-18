@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
+import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
@@ -59,7 +61,12 @@ class LoveTimelineCard extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim balasan: $e'),
+            content: Text(
+              friendlyErrorMessage(
+                e,
+                fallback: 'Gagal mengirim balasan. Silakan coba lagi.',
+              ),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -112,7 +119,10 @@ class LoveTimelineCard extends ConsumerWidget {
                     ? CycleColors.primary.withValues(alpha: 0.15)
                     : CycleColors.secondary.withValues(alpha: 0.15),
                 child: Text(
-                  isMe ? 'K' : (interaction.senderName.isNotEmpty ? interaction.senderName[0] : 'P'),
+                  isMe
+                      ? 'K'
+                      : firstGraphemeOrRune(interaction.senderName, fallback: 'P')
+                          .toUpperCase(),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,

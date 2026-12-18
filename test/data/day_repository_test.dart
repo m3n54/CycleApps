@@ -56,4 +56,17 @@ void main() {
     expect(entries.map((e) => e.date).toSet(), {'2026-10-14', '2026-10-15'});
     expect(entries.every((e) => e.updatedBy == 'a'), isTrue);
   });
+
+  test('watchAll bounds results to most recent entries up to limit', () async {
+    for (var day = 10; day <= 14; day++) {
+      await repo.saveDay(
+        profileId: 'p1',
+        uid: 'a',
+        entry: DayEntry(date: '2026-10-$day', flow: FlowLevel.light),
+      );
+    }
+
+    final limited = await repo.watchAll('p1', limit: 3).first;
+    expect(limited.map((e) => e.date).toList(), ['2026-10-14', '2026-10-13', '2026-10-12']);
+  });
 }

@@ -9,7 +9,9 @@ class DayRepository {
   CollectionReference<Map<String, dynamic>> _days(String profileId) =>
       _db.collection('profiles').doc(profileId).collection('days');
 
-  Stream<List<DayEntry>> watchAll(String profileId) => _days(profileId)
+  Stream<List<DayEntry>> watchAll(String profileId, {int limit = 500}) => _days(profileId)
+      .orderBy('date', descending: true)
+      .limit(limit)
       .snapshots()
       .map((q) => q.docs.map((d) => DayEntry.fromMap(d.data())).toList());
 

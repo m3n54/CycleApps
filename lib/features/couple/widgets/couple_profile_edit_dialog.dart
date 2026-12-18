@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -51,8 +52,10 @@ class _CoupleProfileEditDialogState
   Future<void> _save() async {
     final cewekName = _cewekNameController.text.trim();
     final cowokName = _cowokNameController.text.trim();
+    final user = ref.read(authStateProvider).valueOrNull;
+    final isOwner = widget.profile.isOwner(user?.uid);
 
-    if (cewekName.isEmpty) {
+    if (isOwner && cewekName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nama pasangan cewek tidak boleh kosong.')),
       );
@@ -63,7 +66,7 @@ class _CoupleProfileEditDialogState
     try {
       await ref.read(profileRepositoryProvider).updateCoupleMetadata(
             profileId: widget.profile.id,
-            name: cewekName,
+            name: isOwner ? cewekName : null,
             partnerName: cowokName,
             anniversaryDate: _selectedDate,
           );
@@ -82,7 +85,12 @@ class _CoupleProfileEditDialogState
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal memperbarui profil: $e'),
+            content: Text(
+              friendlyErrorMessage(
+                e,
+                fallback: 'Gagal memperbarui profil. Silakan coba lagi.',
+              ),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -137,6 +145,7 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('profileNameInput'),
               controller: _cewekNameController,
+              enabled: isOwner,
               decoration: InputDecoration(
                 hintText: 'Misal: Nata',
                 prefixIcon: const Icon(Icons.face_3_rounded, color: CycleColors.primary, size: 18),
@@ -179,13 +188,21 @@ class _CoupleProfileEditDialogState
             InkWell(
               key: const Key('pickAnniversaryDateBtn'),
               onTap: () async {
+                final firstDate = DateTime(1970);
+                final lastDate = today.isBefore(firstDate) ? firstDate : today;
+                var initialDate = _selectedDate ?? lastDate;
+                if (initialDate.isBefore(firstDate)) {
+                  initialDate = firstDate;
+                } else if (initialDate.isAfter(lastDate)) {
+                  initialDate = lastDate;
+                }
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _selectedDate ?? today,
-                  firstDate: DateTime(1970),
-                  lastDate: today,
+                  initialDate: initialDate,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
                 );
-                if (picked != null) {
+                if (picked != null && mounted) {
                   setState(() => _selectedDate = picked);
                 }
               },

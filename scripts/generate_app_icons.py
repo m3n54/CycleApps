@@ -16,30 +16,42 @@ def create_twin_ribbon_icon(size=1024, is_round=False):
     # C4 (bottom-right): #F43F5E (244, 63, 94)
     # Accent: #FB7185 (251, 113, 133)
     
-    grad = Image.new("RGBA", (canvas_size, canvas_size))
+    buf = bytearray(canvas_size * canvas_size * 4)
+    idx = 0
+    cx_flare = canvas_size * 0.3
+    cy_flare = canvas_size * 0.25
+    sqrt = math.sqrt
     for y in range(canvas_size):
         v = y / canvas_size
+        dy = (y - cy_flare) / canvas_size
+        dy2 = dy * dy
+        v_term = v * 0.7
         for x in range(canvas_size):
             u = x / canvas_size
-            
+
             # Diagonal gradient with radial flare
-            t = (u * 0.6 + v * 0.7)
-            t = max(0.0, min(1.0, t))
-            
+            t = u * 0.6 + v_term
+            if t < 0.0:
+                t = 0.0
+            elif t > 1.0:
+                t = 1.0
+
             # Distance from top-left center
-            dx = (x - canvas_size * 0.3) / canvas_size
-            dy = (y - canvas_size * 0.25) / canvas_size
-            dist = math.sqrt(dx * dx + dy * dy)
+            dx = (x - cx_flare) / canvas_size
+            dist = sqrt(dx * dx + dy2)
             flare = max(0.0, 1.0 - dist * 1.3) * 0.25
-            
+
             r = int((109 * (1 - t) + 244 * t) + flare * 255)
             g = int((40 * (1 - t) + 63 * t) + flare * 200)
             b = int((217 * (1 - t) + 94 * t) + flare * 240)
-            
-            r = min(255, max(0, r))
-            g = min(255, max(0, g))
-            b = min(255, max(0, b))
-            grad.putpixel((x, y), (r, g, b, 255))
+
+            buf[idx] = 255 if r > 255 else (0 if r < 0 else r)
+            buf[idx + 1] = 255 if g > 255 else (0 if g < 0 else g)
+            buf[idx + 2] = 255 if b > 255 else (0 if b < 0 else b)
+            buf[idx + 3] = 255
+            idx += 4
+
+    grad = Image.frombytes("RGBA", (canvas_size, canvas_size), bytes(buf))
             
     # Mask for Squircle or Round
     mask = Image.new("L", (canvas_size, canvas_size), 0)

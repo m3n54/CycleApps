@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:siklus/data/day_repository.dart';
+import 'package:siklus/domain/day_entry.dart';
+import 'package:siklus/domain/labels.dart';
 import 'package:siklus/features/log/day_log_screen.dart';
 import 'package:siklus/features/log/widgets/category_section.dart';
 import 'package:siklus/features/log/widgets/selectable_tile.dart';
@@ -67,6 +70,10 @@ void main() {
     expect(find.text('Cairan Serviks'), findsOneWidget);
     expect(find.text('Aktivitas Seksual'), findsOneWidget);
     expect(find.text('Catatan Harian'), findsOneWidget);
+    expect(find.text(flowLabels[FlowLevel.spotting]!), findsOneWidget);
+    expect(find.text(flowLabels[FlowLevel.heavy]!), findsOneWidget);
+    expect(find.text(moodLabels[Mood.irritable]!), findsOneWidget);
+    expect(find.text(sexualActivityLabels[SexualActivity.none]!), findsOneWidget);
 
     await tester.tap(find.text('Sedang'));
     await tester.pump();
@@ -125,16 +132,69 @@ void main() {
     await openLog(tester, expectedEntries: 1);
 
     final heavyTile = tester.widget<SelectableTile>(
-      find.widgetWithText(SelectableTile, 'Deras'),
+      find.widgetWithText(SelectableTile, 'Berat'),
     );
     expect(heavyTile.selected, isTrue);
 
-    await tester.tap(find.text('Deras'));
+    await tester.tap(find.text('Berat'));
     await tester.pump();
     await tester.tap(find.text('Simpan Catatan'));
     await tester.pumpAndSettle();
 
     expect((await db.doc('profiles/p1/days/2026-10-15').get()).exists, isFalse);
+  });
+
+  testWidgets('rejects note exceeding 2000 runes with SnackBar without popping', (tester) async {
+    await openLog(tester, expectedEntries: 0);
+
+    // 300 ZWJ family emojis = 300 grapheme clusters (passes TextField maxLength: 2000)
+    // but 300 * 7 = 2100 runes (> 2000).
+    final longEmojiNote = '👨‍👩‍👧‍👦' * 300;
+    await tester.ensureVisible(find.byKey(const Key('note')));
+    await tester.enterText(find.byKey(const Key('note')), longEmojiNote);
+    await tester.pump();
+
+    await tester.tap(find.text('Simpan Catatan'));
+    await tester.pump();
+
+    expect(find.text('Catatan maksimal 2000 karakter.'), findsOneWidget);
+    expect(find.byType(DayLogScreen), findsOneWidget);
+    expect((await db.doc('profiles/p1/days/2026-10-15').get()).exists, isFalse);
+  });
+
+  testWidgets('shows error SnackBar when saveDay fails after pop', (tester) async {
+    final failingRepo = _FailingDayRepository(db);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(auth),
+        firestoreProvider.overrideWithValue(db),
+        dayRepositoryProvider.overrideWithValue(failingRepo),
+      ],
+      child: MaterialApp(
+        theme: CycleTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => DayLogScreen(date: DateTime(2026, 10, 15)),
+              )),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sedang'));
+    await tester.pump();
+    await tester.tap(find.text('Simpan Catatan'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DayLogScreen), findsNothing);
+    expect(find.text('Gagal menyimpan catatan harian. Coba lagi.'), findsOneWidget);
   });
 
 
@@ -163,4 +223,16 @@ void main() {
     expect(data['flow'], 'medium');
     expect(data['selfCareCompleted'], containsAll(['water_hydration', 'warm_compress']));
   });
+}
+
+class _FailingDayRepository extends DayRepository {
+  _FailingDayRepository(super.db);
+
+  @override
+  Future<void> saveDay({
+    required String profileId,
+    required String uid,
+    required DayEntry entry,
+  }) =>
+      Future<void>.error(Exception('save failed'));
 }

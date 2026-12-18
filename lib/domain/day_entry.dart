@@ -87,7 +87,7 @@ class DayEntry {
       };
 
   factory DayEntry.fromMap(Map<String, dynamic> map) => DayEntry(
-        date: map['date'] as String,
+        date: map['date'] is String ? map['date'] as String : '',
         flow: _enumOrNull(FlowLevel.values, map['flow']),
         symptoms: _enumSet(Symptom.values, map['symptoms']),
         moods: _enumSet(Mood.values, map['moods']),
@@ -95,8 +95,8 @@ class DayEntry {
         cervicalMucus: _enumOrNull(CervicalMucus.values, map['cervicalMucus']),
         sexualActivity: _enumOrNull(SexualActivity.values, map['sexualActivity']),
         selfCareCompleted: _stringSet(map['selfCareCompleted']),
-        note: (map['note'] as String?) ?? '',
-        updatedBy: map['updatedBy'] as String?,
+        note: map['note'] is String ? map['note'] as String : '',
+        updatedBy: map['updatedBy'] is String ? map['updatedBy'] as String : null,
       );
 }
 

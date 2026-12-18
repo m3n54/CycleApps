@@ -124,4 +124,33 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(MascotCompanionCard), findsOneWidget);
   });
+
+  testWidgets('MascotCompanionCard wraps floating Transform in RepaintBoundary', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CycleTheme.lightTheme,
+        home: Scaffold(
+          body: MascotCompanionCard(
+            character: MascotCharacter.mochiKitten,
+            phase: CyclePhase.menstrual,
+            todayEntry: null,
+            isPartner: false,
+            partnerName: 'Nata',
+            onSelectMascot: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.ancestor(
+        of: find.descendant(
+          of: find.byType(MascotCompanionCard),
+          matching: find.byType(Transform),
+        ),
+        matching: find.byType(RepaintBoundary),
+      ),
+      findsWidgets,
+    );
+  });
 }

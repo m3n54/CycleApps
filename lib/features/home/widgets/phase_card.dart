@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/cycle_phase_info.dart';
 import '../../../theme/cycle_theme.dart';
-import 'cycle_dial.dart';
 
 class PhaseCard extends StatelessWidget {
   const PhaseCard({
@@ -16,7 +15,7 @@ class PhaseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final phaseColor = CycleDial.colorForPhase(phaseInfo.phase);
+    final phaseColor = colorForPhase(phaseInfo.phase);
     final borderColor = isDark
         ? phaseColor.withValues(alpha: 0.35)
         : phaseColor.withValues(alpha: 0.22);

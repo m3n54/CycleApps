@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../data/app_updater_service.dart';
 
@@ -11,6 +10,7 @@ enum AppUpdatePhase {
   upToDate,
   updateAvailable,
   downloading,
+  installerLaunched,
   restartRequired,
   unavailable,
   error,
@@ -23,6 +23,7 @@ class AppUpdateState {
     this.currentPatchNumber,
     this.nextPatchNumber,
     this.releaseInfo,
+    this.updateSource = AppUpdateSource.none,
     this.downloadProgress = 0,
     this.phase = AppUpdatePhase.idle,
     this.bannerDismissed = false,
@@ -34,6 +35,7 @@ class AppUpdateState {
   final int? currentPatchNumber;
   final int? nextPatchNumber;
   final AppReleaseInfo? releaseInfo;
+  final AppUpdateSource updateSource;
   final int downloadProgress;
   final AppUpdatePhase phase;
   final bool bannerDismissed;
@@ -46,6 +48,7 @@ class AppUpdateState {
       !bannerDismissed &&
       (phase == AppUpdatePhase.updateAvailable ||
           phase == AppUpdatePhase.downloading ||
+          phase == AppUpdatePhase.installerLaunched ||
           phase == AppUpdatePhase.restartRequired);
 
   String get versionSubtitle {
@@ -62,11 +65,10 @@ class AppUpdateState {
     String? version,
     bool? isShorebirdAvailable,
     int? currentPatchNumber,
-    bool clearCurrentPatch = false,
     int? nextPatchNumber,
-    bool clearNextPatch = false,
     AppReleaseInfo? releaseInfo,
     bool clearReleaseInfo = false,
+    AppUpdateSource? updateSource,
     int? downloadProgress,
     AppUpdatePhase? phase,
     bool? bannerDismissed,
@@ -75,14 +77,10 @@ class AppUpdateState {
     return AppUpdateState(
       version: version ?? this.version,
       isShorebirdAvailable: isShorebirdAvailable ?? this.isShorebirdAvailable,
-      currentPatchNumber: clearCurrentPatch
-          ? null
-          : (currentPatchNumber ?? this.currentPatchNumber),
-      nextPatchNumber:
-          clearNextPatch ? null : (nextPatchNumber ?? this.nextPatchNumber),
-      releaseInfo: clearReleaseInfo
-          ? null
-          : (releaseInfo ?? this.releaseInfo),
+      currentPatchNumber: currentPatchNumber ?? this.currentPatchNumber,
+      nextPatchNumber: nextPatchNumber ?? this.nextPatchNumber,
+      releaseInfo: clearReleaseInfo ? null : (releaseInfo ?? this.releaseInfo),
+      updateSource: updateSource ?? this.updateSource,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       phase: phase ?? this.phase,
       bannerDismissed: bannerDismissed ?? this.bannerDismissed,
@@ -93,7 +91,10 @@ class AppUpdateState {
 
 class AppUpdateController extends StateNotifier<AppUpdateState> {
   AppUpdateController(this._service)
-      : super(
+      : _lastState = AppUpdateState(
+          isShorebirdAvailable: _service.isAvailable,
+        ),
+        super(
           AppUpdateState(
             isShorebirdAvailable: _service.isAvailable,
           ),
@@ -102,15 +103,23 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   }
 
   final AppUpdaterService _service;
+  AppUpdateState _lastState;
+
+  void _emit(AppUpdateState next) {
+    if (!mounted) return;
+    _lastState = next;
+    state = next;
+  }
 
   Future<void> _initialize() async {
     final available = _service.isAvailable;
     if (!available) {
-      if (!mounted) return;
-      state = state.copyWith(
-        isShorebirdAvailable: false,
-        phase: AppUpdatePhase.unavailable,
-        statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
+      _emit(
+        _lastState.copyWith(
+          isShorebirdAvailable: false,
+          phase: AppUpdatePhase.unavailable,
+          statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
+        ),
       );
       return;
     }
@@ -119,32 +128,44 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
     final nextPatch = await _service.readNextPatchNumber();
     if (!mounted) return;
 
-    state = state.copyWith(
-      isShorebirdAvailable: true,
-      currentPatchNumber: currentPatch,
-      nextPatchNumber: nextPatch,
+    _emit(
+      _lastState.copyWith(
+        isShorebirdAvailable: true,
+        currentPatchNumber: currentPatch,
+        nextPatchNumber: nextPatch,
+      ),
     );
 
-    await checkForUpdates(manual: false);
+    if (_lastState.phase == AppUpdatePhase.idle) {
+      await checkForUpdates(manual: false);
+    }
   }
 
   Future<AppUpdateState> checkForUpdates({bool manual = true}) async {
-    final available = _service.isAvailable;
-    if (!available) {
-      if (!mounted) return state;
-      state = state.copyWith(
-        isShorebirdAvailable: false,
-        phase: AppUpdatePhase.unavailable,
-        statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
-      );
-      return state;
+    if (!mounted) return _lastState;
+    if (_lastState.phase == AppUpdatePhase.downloading) {
+      return _lastState;
     }
 
-    if (!mounted) return state;
-    state = state.copyWith(
-      isShorebirdAvailable: true,
-      phase: AppUpdatePhase.checking,
-      statusMessage: 'Mengecek pembaruan terbaru...',
+    final available = _service.isAvailable;
+    if (!available) {
+      _emit(
+        _lastState.copyWith(
+          isShorebirdAvailable: false,
+          updateSource: AppUpdateSource.none,
+          phase: AppUpdatePhase.unavailable,
+          statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
+        ),
+      );
+      return _lastState;
+    }
+
+    _emit(
+      _lastState.copyWith(
+        isShorebirdAvailable: true,
+        phase: AppUpdatePhase.checking,
+        statusMessage: 'Mengecek pembaruan terbaru...',
+      ),
     );
 
     try {
@@ -152,97 +173,140 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
       final status = await _service.checkForUpdate();
       final nextPatch = await _service.readNextPatchNumber();
       final releaseInfo = _service.latestReleaseInfo;
-      if (!mounted) return state;
+      final updateSource = _service.lastUpdateSource;
+      if (!mounted) return _lastState;
 
       switch (status) {
-        case UpdateStatus.outdated:
-          state = state.copyWith(
-            currentPatchNumber: currentPatch,
-            nextPatchNumber: nextPatch,
-            releaseInfo: releaseInfo,
-            phase: AppUpdatePhase.updateAvailable,
-            bannerDismissed: manual ? false : state.bannerDismissed,
-            statusMessage: releaseInfo != null
-                ? 'Versi ${releaseInfo.versionName} siap diunduh! 🌸'
-                : 'Ada pembaruan fitur Siklus baru yang siap diunduh!',
+        case AppUpdateCheckResult.outdated:
+          _emit(
+            _lastState.copyWith(
+              currentPatchNumber: currentPatch,
+              nextPatchNumber: nextPatch,
+              releaseInfo: releaseInfo,
+              clearReleaseInfo: releaseInfo == null,
+              updateSource: updateSource,
+              phase: AppUpdatePhase.updateAvailable,
+              bannerDismissed: manual ? false : _lastState.bannerDismissed,
+              statusMessage: releaseInfo != null
+                  ? 'Versi ${releaseInfo.versionName} siap diunduh! 🌸'
+                  : 'Ada pembaruan fitur Siklus baru yang siap diunduh!',
+            ),
           );
-        case UpdateStatus.restartRequired:
-          state = state.copyWith(
-            currentPatchNumber: currentPatch,
-            nextPatchNumber: nextPatch,
-            releaseInfo: releaseInfo,
-            phase: AppUpdatePhase.restartRequired,
-            bannerDismissed: manual ? false : state.bannerDismissed,
-            statusMessage:
-                'Pembaruan siap! Buka instalasi untuk memperbarui.',
+        case AppUpdateCheckResult.restartRequired:
+          _emit(
+            _lastState.copyWith(
+              currentPatchNumber: currentPatch,
+              nextPatchNumber: nextPatch,
+              releaseInfo: releaseInfo,
+              clearReleaseInfo: releaseInfo == null,
+              updateSource: updateSource,
+              phase: AppUpdatePhase.restartRequired,
+              bannerDismissed: manual ? false : _lastState.bannerDismissed,
+              statusMessage:
+                  'Pembaruan patch selesai! Tutup dan buka kembali aplikasi untuk menerapkannya.',
+            ),
           );
-        case UpdateStatus.upToDate:
-          state = state.copyWith(
-            currentPatchNumber: currentPatch,
-            nextPatchNumber: nextPatch,
-            clearReleaseInfo: true,
-            phase: AppUpdatePhase.upToDate,
-            statusMessage: 'Aplikasi Siklus sudah menggunakan versi terbaru (v${state.version}).',
+        case AppUpdateCheckResult.upToDate:
+          _emit(
+            _lastState.copyWith(
+              currentPatchNumber: currentPatch,
+              nextPatchNumber: nextPatch,
+              clearReleaseInfo: true,
+              updateSource: AppUpdateSource.none,
+              phase: AppUpdatePhase.upToDate,
+              statusMessage:
+                  'Aplikasi Siklus sudah menggunakan versi terbaru (v${_lastState.version}).',
+            ),
           );
-        case UpdateStatus.unavailable:
-          state = state.copyWith(
-            currentPatchNumber: currentPatch,
-            phase: AppUpdatePhase.unavailable,
-            statusMessage: 'Layanan pembaruan belum tersedia pada perangkat ini.',
+        case AppUpdateCheckResult.unavailable:
+          _emit(
+            _lastState.copyWith(
+              currentPatchNumber: currentPatch,
+              clearReleaseInfo: true,
+              updateSource: AppUpdateSource.none,
+              phase: AppUpdatePhase.unavailable,
+              statusMessage:
+                  'Layanan pembaruan belum tersedia pada perangkat ini.',
+            ),
           );
       }
     } catch (_) {
-      if (!mounted) return state;
-      state = state.copyWith(
-        phase: AppUpdatePhase.error,
-        statusMessage: 'Gagal memeriksa pembaruan. Pastikan koneksi internet stabil.',
+      if (!mounted) return _lastState;
+      _emit(
+        _lastState.copyWith(
+          phase: AppUpdatePhase.error,
+          statusMessage:
+              'Gagal memeriksa pembaruan. Pastikan koneksi internet stabil.',
+        ),
       );
     }
-    return state;
+    return _lastState;
   }
 
   Future<AppUpdateState> downloadAndApplyPatch() async {
-    if (!_service.isAvailable) return state;
-    if (!mounted) return state;
+    if (!mounted) return _lastState;
+    if (!_service.isAvailable || _lastState.phase == AppUpdatePhase.downloading) {
+      return _lastState;
+    }
 
-    state = state.copyWith(
-      phase: AppUpdatePhase.downloading,
-      downloadProgress: 0,
-      bannerDismissed: false,
-      statusMessage: 'Mengunduh pembaruan fitur terbaru...',
+    _emit(
+      _lastState.copyWith(
+        phase: AppUpdatePhase.downloading,
+        downloadProgress: 0,
+        bannerDismissed: false,
+        statusMessage: 'Mengunduh pembaruan fitur terbaru...',
+      ),
     );
 
     try {
       await _service.downloadUpdate(
         onProgress: (progress) {
           if (!mounted) return;
-          state = state.copyWith(
-            downloadProgress: progress,
-            statusMessage: 'Mengunduh pembaruan ($progress%)...',
+          final clamped = progress.clamp(0, 100);
+          _emit(
+            _lastState.copyWith(
+              downloadProgress: clamped,
+              statusMessage: 'Mengunduh pembaruan ($clamped%)...',
+            ),
           );
         },
       );
       final nextPatch = await _service.readNextPatchNumber();
-      if (!mounted) return state;
-      state = state.copyWith(
-        nextPatchNumber: nextPatch,
-        downloadProgress: 100,
-        phase: AppUpdatePhase.restartRequired,
-        statusMessage:
-            'Pembaruan selesai diunduh! Pemasangan sedang dibuka...',
+      if (!mounted) return _lastState;
+
+      final source = _service.lastUpdateSource != AppUpdateSource.none
+          ? _service.lastUpdateSource
+          : _lastState.updateSource;
+      final isApkUpdate = source == AppUpdateSource.apk ||
+          (source == AppUpdateSource.none && _lastState.releaseInfo != null);
+
+      _emit(
+        _lastState.copyWith(
+          nextPatchNumber: nextPatch,
+          downloadProgress: 100,
+          updateSource: isApkUpdate ? AppUpdateSource.apk : AppUpdateSource.shorebird,
+          phase: isApkUpdate
+              ? AppUpdatePhase.installerLaunched
+              : AppUpdatePhase.restartRequired,
+          statusMessage: isApkUpdate
+              ? 'Pembaruan selesai diunduh! Pemasangan sedang dibuka...'
+              : 'Pembaruan patch selesai! Tutup dan buka kembali aplikasi untuk menerapkannya.',
+        ),
       );
     } catch (_) {
-      if (!mounted) return state;
-      state = state.copyWith(
-        phase: AppUpdatePhase.error,
-        statusMessage: 'Gagal mengunduh pembaruan. Coba lagi beberapa saat lagi.',
+      if (!mounted) return _lastState;
+      _emit(
+        _lastState.copyWith(
+          phase: AppUpdatePhase.error,
+          statusMessage:
+              'Gagal mengunduh pembaruan. Coba lagi beberapa saat lagi.',
+        ),
       );
     }
-    return state;
+    return _lastState;
   }
 
   void dismissBanner() {
-    if (!mounted) return;
-    state = state.copyWith(bannerDismissed: true);
+    _emit(_lastState.copyWith(bannerDismissed: true));
   }
 }

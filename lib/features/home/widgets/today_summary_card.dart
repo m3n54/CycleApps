@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../domain/day_entry.dart';
 import '../../../domain/labels.dart';
 import '../../../theme/cycle_theme.dart';
-import '../../insights/insights_screen.dart';
 
 class TodaySummaryCard extends StatelessWidget {
   const TodaySummaryCard({
     super.key,
     this.entry,
+    this.onViewInsights,
   });
 
   final DayEntry? entry;
+  final VoidCallback? onViewInsights;
 
   @override
   Widget build(BuildContext context) {
@@ -128,13 +129,7 @@ class TodaySummaryCard extends StatelessWidget {
           Center(
             child: TextButton.icon(
               key: const Key('viewInsightsButton'),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const InsightsScreen(),
-                  ),
-                );
-              },
+              onPressed: onViewInsights,
               icon: const Icon(
                 Icons.insights_rounded,
                 size: 18,

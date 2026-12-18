@@ -52,11 +52,23 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    gradle.taskGraph.whenReady {
+        val needsReleaseSigning = allTasks.any { task ->
+            val name = task.name.lowercase()
+            name.contains("release") &&
+                (name.contains("assemble") ||
+                    name.contains("bundle") ||
+                    name.contains("package") ||
+                    name.contains("sign"))
+        }
+        if (needsReleaseSigning) {
             val releaseConfig = signingConfigs.getByName("release")
-            signingConfig = if (releaseConfig.storeFile?.exists() == true) {
-                releaseConfig
-            } else {
-                signingConfigs.getByName("debug")
+            if (releaseConfig.storeFile?.exists() != true) {
+                throw GradleException("Missing release keystore configuration in android/key.properties")
             }
         }
     }

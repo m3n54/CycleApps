@@ -1,7 +1,5 @@
 import '../../domain/cycle_predictor.dart';
-
-const cycleDisclaimer =
-    'Prediksi hanya perkiraan berdasarkan riwayat, bukan alat kontrasepsi atau diagnosis medis.';
+export '../../domain/cycle_predictor.dart' show cycleDisclaimer;
 
 String predictionSummary(CyclePrediction prediction, DateTime today) {
   final days = prediction.daysUntilNext(today);

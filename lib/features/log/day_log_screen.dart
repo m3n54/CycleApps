@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../domain/date_key.dart';
 import '../../domain/day_entry.dart';
+import '../../domain/labels.dart';
 import '../../state/providers.dart';
 import '../../theme/cycle_theme.dart';
 import 'widgets/category_section.dart';
@@ -31,50 +32,50 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
 
   String get _key => dateKey(widget.date);
 
-  static const _flowOptions = <(FlowLevel, String, IconData)>[
-    (FlowLevel.spotting, 'Spotting', Icons.water_drop_outlined),
-    (FlowLevel.light, 'Ringan', Icons.water_drop),
-    (FlowLevel.medium, 'Sedang', Icons.invert_colors),
-    (FlowLevel.heavy, 'Deras', Icons.opacity),
+  static final _flowOptions = <(FlowLevel, String, IconData)>[
+    (FlowLevel.spotting, flowLabels[FlowLevel.spotting]!, Icons.water_drop_outlined),
+    (FlowLevel.light, flowLabels[FlowLevel.light]!, Icons.water_drop),
+    (FlowLevel.medium, flowLabels[FlowLevel.medium]!, Icons.invert_colors),
+    (FlowLevel.heavy, flowLabels[FlowLevel.heavy]!, Icons.opacity),
   ];
 
-  static const _energyOptions = <(Energy, String, IconData)>[
-    (Energy.low, 'Lemas', Icons.battery_2_bar_rounded),
-    (Energy.medium, 'Normal', Icons.battery_5_bar_rounded),
-    (Energy.high, 'Bertenaga', Icons.bolt_rounded),
+  static final _energyOptions = <(Energy, String, IconData)>[
+    (Energy.low, energyLabels[Energy.low]!, Icons.battery_2_bar_rounded),
+    (Energy.medium, energyLabels[Energy.medium]!, Icons.battery_5_bar_rounded),
+    (Energy.high, energyLabels[Energy.high]!, Icons.bolt_rounded),
   ];
 
-  static const _moodOptions = <(Mood, String, IconData)>[
-    (Mood.happy, 'Senang', Icons.sentiment_very_satisfied),
-    (Mood.calm, 'Tenang', Icons.spa),
-    (Mood.sensitive, 'Sensitif', Icons.favorite),
-    (Mood.sad, 'Sedih', Icons.sentiment_dissatisfied),
-    (Mood.anxious, 'Cemas', Icons.mood_bad),
-    (Mood.irritable, 'Mudah Marah', Icons.local_fire_department),
+  static final _moodOptions = <(Mood, String, IconData)>[
+    (Mood.happy, moodLabels[Mood.happy]!, Icons.sentiment_very_satisfied),
+    (Mood.calm, moodLabels[Mood.calm]!, Icons.spa),
+    (Mood.sensitive, moodLabels[Mood.sensitive]!, Icons.favorite),
+    (Mood.sad, moodLabels[Mood.sad]!, Icons.sentiment_dissatisfied),
+    (Mood.anxious, moodLabels[Mood.anxious]!, Icons.mood_bad),
+    (Mood.irritable, moodLabels[Mood.irritable]!, Icons.local_fire_department),
   ];
 
-  static const _symptomOptions = <(Symptom, String, IconData)>[
-    (Symptom.cramps, 'Kram', Icons.sick_outlined),
-    (Symptom.headache, 'Sakit kepala', Icons.psychology),
-    (Symptom.breastTenderness, 'Nyeri payudara', Icons.favorite_border),
-    (Symptom.acne, 'Jerawat', Icons.face),
-    (Symptom.backache, 'Sakit punggung', Icons.airline_seat_recline_normal),
-    (Symptom.bloating, 'Kembung', Icons.circle_outlined),
-    (Symptom.nausea, 'Mual', Icons.sentiment_very_dissatisfied),
+  static final _symptomOptions = <(Symptom, String, IconData)>[
+    (Symptom.cramps, symptomLabels[Symptom.cramps]!, Icons.sick_outlined),
+    (Symptom.headache, symptomLabels[Symptom.headache]!, Icons.psychology),
+    (Symptom.breastTenderness, symptomLabels[Symptom.breastTenderness]!, Icons.favorite_border),
+    (Symptom.acne, symptomLabels[Symptom.acne]!, Icons.face),
+    (Symptom.backache, symptomLabels[Symptom.backache]!, Icons.airline_seat_recline_normal),
+    (Symptom.bloating, symptomLabels[Symptom.bloating]!, Icons.circle_outlined),
+    (Symptom.nausea, symptomLabels[Symptom.nausea]!, Icons.sentiment_very_dissatisfied),
   ];
 
-  static const _cervicalMucusOptions = <(CervicalMucus, String, IconData)>[
-    (CervicalMucus.dry, 'Kering', Icons.wb_sunny_outlined),
-    (CervicalMucus.sticky, 'Lengket', Icons.water_drop_outlined),
-    (CervicalMucus.creamy, 'Krimi', Icons.cloud_outlined),
-    (CervicalMucus.eggWhite, 'Bening & Licin', Icons.auto_awesome_outlined),
+  static final _cervicalMucusOptions = <(CervicalMucus, String, IconData)>[
+    (CervicalMucus.dry, cervicalMucusLabels[CervicalMucus.dry]!, Icons.wb_sunny_outlined),
+    (CervicalMucus.sticky, cervicalMucusLabels[CervicalMucus.sticky]!, Icons.water_drop_outlined),
+    (CervicalMucus.creamy, cervicalMucusLabels[CervicalMucus.creamy]!, Icons.cloud_outlined),
+    (CervicalMucus.eggWhite, cervicalMucusLabels[CervicalMucus.eggWhite]!, Icons.auto_awesome_outlined),
   ];
 
-  static const _sexualActivityOptions = <(SexualActivity, String, IconData)>[
-    (SexualActivity.none, 'Tidak Ada', Icons.do_not_disturb_on_outlined),
-    (SexualActivity.protected, 'Dengan Pengaman', Icons.verified_user_outlined),
-    (SexualActivity.unprotected, 'Tanpa Pengaman', Icons.favorite_border_rounded),
-    (SexualActivity.highDrive, 'Hasrat Tinggi', Icons.local_fire_department_rounded),
+  static final _sexualActivityOptions = <(SexualActivity, String, IconData)>[
+    (SexualActivity.none, sexualActivityLabels[SexualActivity.none]!, Icons.do_not_disturb_on_outlined),
+    (SexualActivity.protected, sexualActivityLabels[SexualActivity.protected]!, Icons.verified_user_outlined),
+    (SexualActivity.unprotected, sexualActivityLabels[SexualActivity.unprotected]!, Icons.favorite_border_rounded),
+    (SexualActivity.highDrive, sexualActivityLabels[SexualActivity.highDrive]!, Icons.local_fire_department_rounded),
   ];
 
   @override
@@ -106,6 +107,13 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
     final profileId = ref.read(activeProfileIdProvider).valueOrNull;
     final user = ref.read(authStateProvider).valueOrNull;
     if (profileId == null || user == null) return;
+    final noteText = _note.text.trim();
+    if (noteText.runes.length > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Catatan maksimal 2000 karakter.')),
+      );
+      return;
+    }
     final entry = DayEntry(
       date: _key,
       flow: _flow,
@@ -115,8 +123,9 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
       cervicalMucus: _cervicalMucus,
       sexualActivity: _sexualActivity,
       selfCareCompleted: _selfCareCompleted,
-      note: _note.text.trim(),
+      note: noteText,
     );
+    final messenger = ScaffoldMessenger.maybeOf(context);
     // Tidak di-await: saat offline Future baru selesai setelah sinkron.
     unawaited(
       ref
@@ -128,6 +137,13 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
           )
           .catchError((Object e) {
         debugPrint('Gagal menyimpan catatan harian: $e');
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Gagal menyimpan catatan harian. Coba lagi.'),
+            ),
+          );
+        }
       }),
     );
     Navigator.of(context).pop();

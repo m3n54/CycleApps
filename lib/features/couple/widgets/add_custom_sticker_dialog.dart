@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -80,7 +81,10 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorMessage = 'Gagal menyimpan stiker: $e';
+          _errorMessage = friendlyErrorMessage(
+            e,
+            fallback: 'Gagal menyimpan stiker. Silakan coba lagi.',
+          );
         });
       }
     }

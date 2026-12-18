@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/features/settings/settings_screen.dart';
@@ -98,5 +99,86 @@ void main() {
     final doc = await db.doc('profiles/p1').get();
     expect(doc.data()?['name'], 'Sari Cinta');
     expect(doc.data()?['partnerName'], 'Budi Sayang');
+  });
+
+  testWidgets('invite dialog copies code to clipboard, shows snackbar, and closes', (tester) async {
+    String? copiedText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copiedText = (call.arguments as Map?)?['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await pump(tester);
+    await tester.tap(find.text('Undang pasangan'));
+    await tester.pumpAndSettle();
+
+    final invites = await db.collection('invites').get();
+    final code = invites.docs.single.id;
+    expect(find.text(code), findsOneWidget);
+
+    await tester.tap(find.text('Salin'));
+    await tester.pumpAndSettle();
+
+    expect(copiedText, code);
+    expect(find.text('Kode undangan berhasil disalin!'), findsOneWidget);
+    expect(find.text(code), findsNothing);
+  });
+
+  testWidgets('join dialog validates empty code and disposes TextEditingController on cancel', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Gabung dengan kode undangan'));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<TextField>(find.byKey(const Key('joinCodeInput'))).controller!;
+
+    // Empty submit shows validation error
+    await tester.tap(find.byKey(const Key('submitJoinCodeBtn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan kode undangan'), findsOneWidget);
+
+    // Dismissing dialog cleanly disposes TextEditingController
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(() => controller.addListener(() {}), throwsFlutterError);
+  });
+
+  testWidgets('shows Undang pasangan for owner and hides it for partner', (tester) async {
+    // Owner (u1) sees Undang pasangan
+    await pump(tester);
+    expect(find.text('Undang pasangan'), findsOneWidget);
+    expect(find.text('Buat kode undangan (berlaku 24 jam)'), findsOneWidget);
+    expect(find.text('Gabung dengan kode undangan'), findsOneWidget);
+
+    // Partner (u2) does not see Undang pasangan
+    final partnerAuth = MockFirebaseAuth(
+      signedIn: true,
+      mockUser: MockUser(uid: 'u2', email: 'partner@b.co'),
+    );
+    await db.doc('users/u2').set({'activeProfileId': 'p1'});
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(partnerAuth),
+        firestoreProvider.overrideWithValue(db),
+      ],
+      child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Mode Pasangan'), findsOneWidget);
+    expect(find.text('Undang pasangan'), findsNothing);
+    expect(find.text('Buat kode undangan (berlaku 24 jam)'), findsNothing);
+    expect(find.text('Gabung dengan kode undangan'), findsOneWidget);
+    expect(find.byKey(const Key('editProfileSettingsBtn')), findsOneWidget);
   });
 }

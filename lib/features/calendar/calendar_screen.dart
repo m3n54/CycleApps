@@ -8,7 +8,6 @@ import '../../domain/day_entry.dart';
 import '../../domain/labels.dart';
 import '../../state/providers.dart';
 import '../../theme/cycle_theme.dart';
-import '../common/widgets/responsive_bounds.dart';
 import '../log/day_log_screen.dart';
 import 'day_marker.dart';
 import 'prediction_summary.dart';
@@ -43,6 +42,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final today = ref.watch(todayProvider);
+    final user = ref.watch(authStateProvider).valueOrNull;
+    final profile = ref.watch(activeProfileProvider).valueOrNull;
+    final canEdit = profile?.isOwner(user?.uid) ?? false;
     final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
     final byDate = {for (final e in entries) e.date: e};
     final prediction = ref.watch(predictionProvider);
@@ -55,10 +57,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kalender Siklus')),
-      body: ResponsiveBounds(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [
           // Prediction Summary Banner Card
           Container(
             padding: const EdgeInsets.all(16),
@@ -133,7 +134,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     _selected = selected;
                     _focused = newFocused;
                   });
-                  _openDay(selected);
+                  if (canEdit) {
+                    _openDay(selected);
+                  }
                 },
                 calendarBuilders: CalendarBuilders(
                   defaultBuilder: (context, day, _) => cell(day),
@@ -168,11 +171,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           ),
                         ),
                       ),
-                      TextButton.icon(
-                        onPressed: () => _openDay(selectedDay),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Catat / Edit'),
-                      ),
+                      if (canEdit)
+                        TextButton.icon(
+                          onPressed: () => _openDay(selectedDay),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Catat / Edit'),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -270,15 +274,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
         ],
-        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: CycleColors.primary,
-        foregroundColor: Colors.white,
-        onPressed: () => _openDay(today),
-        icon: const Icon(Icons.edit_calendar_rounded),
-        label: const Text('Catat hari ini'),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              backgroundColor: CycleColors.primary,
+              foregroundColor: Colors.white,
+              onPressed: () => _openDay(today),
+              icon: const Icon(Icons.edit_calendar_rounded),
+              label: const Text('Catat hari ini'),
+            )
+          : null,
     );
   }
 }

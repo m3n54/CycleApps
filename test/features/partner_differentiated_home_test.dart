@@ -9,6 +9,7 @@ import 'package:siklus/domain/cycle_profile.dart';
 import 'package:siklus/domain/day_entry.dart';
 import 'package:siklus/features/couple/couple_space_screen.dart';
 import 'package:siklus/features/home/home_screen.dart';
+import 'package:siklus/features/home/widgets/today_summary_card.dart';
 import 'package:siklus/features/insights/insights_screen.dart';
 import 'package:siklus/state/providers.dart';
 import 'package:siklus/theme/cycle_theme.dart';
@@ -326,5 +327,63 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pasangan baru saja mengirim:'), findsOneWidget);
+  });
+
+  testWidgets('HomeScreen invokes onOpenCoupleSpace callback instead of pushing route when provided',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    final partnerUser = MockUser(uid: 'u2', email: 'partner@example.com');
+    var callbackCount = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          todayProvider.overrideWithValue(DateTime(2026, 10, 17)),
+          firestoreProvider.overrideWithValue(db),
+          activeProfileIdProvider.overrideWith((ref) => Stream.value('p1')),
+          activeProfileProvider.overrideWith(
+            (ref) => Stream.value(
+              const CycleProfile(
+                id: 'p1',
+                name: 'Nata',
+                ownerUid: 'u1',
+                memberUids: ['u1', 'u2'],
+              ),
+            ),
+          ),
+          dayEntriesProvider.overrideWith((ref) => Stream.value(const <DayEntry>[])),
+          authStateProvider.overrideWith((ref) => Stream.value(partnerUser)),
+        ],
+        child: MaterialApp(
+          theme: CycleTheme.lightTheme,
+          home: HomeScreen(onOpenCoupleSpace: () => callbackCount++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('partnerSendLoveBtn')));
+    await tester.pumpAndSettle();
+
+    expect(callbackCount, 1);
+    expect(find.byType(CoupleSpaceScreen), findsNothing);
+  });
+
+  testWidgets('TodaySummaryCard triggers onViewInsights callback standalone', (tester) async {
+    var tapped = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CycleTheme.lightTheme,
+        home: Scaffold(
+          body: TodaySummaryCard(
+            onViewInsights: () => tapped++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('viewInsightsButton')));
+    await tester.pump();
+    expect(tapped, 1);
   });
 }

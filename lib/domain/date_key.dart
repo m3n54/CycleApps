@@ -6,9 +6,26 @@ String dateKey(DateTime d) {
   return '$y-$m-$day';
 }
 
-DateTime parseDateKey(String key) {
+final _dateKeyPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+DateTime? tryParseDateKey(String key) {
+  if (key.length != 10 || !_dateKeyPattern.hasMatch(key)) return null;
   final parts = key.split('-');
-  return DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  final dt = DateTime(y, m, d);
+  if (dt.year != y || dt.month != m || dt.day != d) return null;
+  return dt;
+}
+
+DateTime parseDateKey(String key) {
+  final dt = tryParseDateKey(key);
+  if (dt == null) {
+    throw FormatException('Invalid date key (expected yyyy-MM-dd): $key', key);
+  }
+  return dt;
 }
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
