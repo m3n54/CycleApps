@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/data/profile_repository.dart';
 import 'package:siklus/domain/cycle_profile.dart';
 import 'package:siklus/features/couple/widgets/care_sticker_tray.dart';
+import 'package:siklus/features/couple/widgets/couple_profile_edit_dialog.dart';
 import 'package:siklus/features/couple/widgets/invite_join_dialogs.dart';
 import 'package:siklus/features/couple/widgets/love_header_badge.dart';
 import 'package:siklus/state/providers.dart';
@@ -387,4 +388,173 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('Final Review Fixes: Partner CoupleProfileEditDialog & CareStickerTray maxLength', () {
+    testWidgets('partner sees disabled profileNameInput, can update partnerName & anniversaryDate, and omits name from Firestore write', (tester) async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('profiles/p1').set({
+        'name': 'Nama Server',
+        'partnerName': 'Menza',
+        'ownerUid': 'u1',
+        'memberUids': ['u1', 'u2'],
+      });
+
+      final partnerUser = MockUser(uid: 'u2', email: 'partner@test.com');
+      final auth = MockFirebaseAuth(signedIn: true, mockUser: partnerUser);
+
+      // Use empty local name to also verify partner save is not blocked by owner-name validation
+      // and does not overwrite 'Nama Server' in Firestore.
+      const profile = CycleProfile(
+        id: 'p1',
+        name: '',
+        partnerName: 'Menza',
+        ownerUid: 'u1',
+        memberUids: ['u1', 'u2'],
+      );
+
+      String? capturedName = 'UNSET';
+      String? capturedPartnerName;
+      DateTime? capturedAnniversary;
+      final spyRepo = _SpyCoupleMetadataRepo(
+        db,
+        onUpdate: ({
+          required String profileId,
+          String? name,
+          String? partnerName,
+          DateTime? anniversaryDate,
+        }) {
+          capturedName = name;
+          capturedPartnerName = partnerName;
+          capturedAnniversary = anniversaryDate;
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            todayProvider.overrideWithValue(DateTime(2026, 10, 29)),
+            firebaseAuthProvider.overrideWithValue(auth),
+            authStateProvider.overrideWith((ref) => Stream.value(partnerUser)),
+            profileRepositoryProvider.overrideWithValue(spyRepo),
+          ],
+          child: MaterialApp(
+            theme: CycleTheme.lightTheme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => CoupleProfileEditDialog.show(context, profile),
+                  child: const Text('Open Edit'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Edit'));
+      await tester.pumpAndSettle();
+
+      final profileNameField = tester.widget<TextField>(
+        find.byKey(const Key('profileNameInput')),
+      );
+      final partnerNameField = tester.widget<TextField>(
+        find.byKey(const Key('partnerNameInput')),
+      );
+      expect(profileNameField.enabled, isFalse);
+      expect(partnerNameField.enabled, isNot(isFalse));
+
+      await tester.enterText(
+        find.byKey(const Key('partnerNameInput')),
+        'Menza Baru',
+      );
+      await tester.tap(find.byKey(const Key('pickAnniversaryDateBtn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('saveCoupleMetadataBtn')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CoupleProfileEditDialog), findsNothing);
+      expect(capturedName, isNull);
+      expect(capturedPartnerName, 'Menza Baru');
+      expect(capturedAnniversary, DateTime(2026, 10, 29));
+
+      final doc = await db.doc('profiles/p1').get();
+      expect(doc.data()?['name'], 'Nama Server');
+      expect(doc.data()?['partnerName'], 'Menza Baru');
+      expect(doc.data()?['anniversaryDate'], '2026-10-29');
+    });
+
+    testWidgets('CareStickerTray enforces maxLength 500 with hidden counter on quickLoveNoteInput', (tester) async {
+      final user = MockUser(uid: 'u1', email: 'owner@test.com');
+      final auth = MockFirebaseAuth(signedIn: true, mockUser: user);
+      const profile = CycleProfile(
+        id: 'p1',
+        name: 'Nata',
+        partnerName: 'Menza',
+        ownerUid: 'u1',
+        memberUids: ['u1', 'u2'],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            firebaseAuthProvider.overrideWithValue(auth),
+            authStateProvider.overrideWith((ref) => Stream.value(user)),
+            firestoreProvider.overrideWithValue(FakeFirebaseFirestore()),
+          ],
+          child: MaterialApp(
+            theme: CycleTheme.lightTheme,
+            home: const Scaffold(
+              body: SingleChildScrollView(
+                child: CareStickerTray(profile: profile),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final noteField = tester.widget<TextField>(
+        find.byKey(const Key('quickLoveNoteInput')),
+      );
+      expect(noteField.maxLength, 500);
+      expect(noteField.decoration?.counterText, '');
+    });
+  });
+}
+
+class _SpyCoupleMetadataRepo extends ProfileRepository {
+  _SpyCoupleMetadataRepo(super.db, {required this.onUpdate});
+
+  final void Function({
+    required String profileId,
+    String? name,
+    String? partnerName,
+    DateTime? anniversaryDate,
+  }) onUpdate;
+
+  @override
+  Future<void> updateCoupleMetadata({
+    required String profileId,
+    String? name,
+    String? partnerName,
+    DateTime? anniversaryDate,
+  }) {
+    onUpdate(
+      profileId: profileId,
+      name: name,
+      partnerName: partnerName,
+      anniversaryDate: anniversaryDate,
+    );
+    return super.updateCoupleMetadata(
+      profileId: profileId,
+      name: name,
+      partnerName: partnerName,
+      anniversaryDate: anniversaryDate,
+    );
+  }
 }

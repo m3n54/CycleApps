@@ -52,8 +52,10 @@ class _CoupleProfileEditDialogState
   Future<void> _save() async {
     final cewekName = _cewekNameController.text.trim();
     final cowokName = _cowokNameController.text.trim();
+    final user = ref.read(authStateProvider).valueOrNull;
+    final isOwner = widget.profile.isOwner(user?.uid);
 
-    if (cewekName.isEmpty) {
+    if (isOwner && cewekName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nama pasangan cewek tidak boleh kosong.')),
       );
@@ -64,7 +66,7 @@ class _CoupleProfileEditDialogState
     try {
       await ref.read(profileRepositoryProvider).updateCoupleMetadata(
             profileId: widget.profile.id,
-            name: cewekName,
+            name: isOwner ? cewekName : null,
             partnerName: cowokName,
             anniversaryDate: _selectedDate,
           );
@@ -143,6 +145,7 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('profileNameInput'),
               controller: _cewekNameController,
+              enabled: isOwner,
               decoration: InputDecoration(
                 hintText: 'Misal: Nata',
                 prefixIcon: const Icon(Icons.face_3_rounded, color: CycleColors.primary, size: 18),

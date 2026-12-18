@@ -244,9 +244,11 @@ test('non-owner cannot create invite or write days', async () => {
   await assertFails(deleteDoc(doc(bobDb, 'profiles/p1/days/2026-10-15')));
   await assertSucceeds(getDoc(doc(bobDb, 'profiles/p1/days/2026-10-15')));
 
-  // Partner cannot change owner-only profile settings, but can update partnerName
+  // Partner cannot change owner-only profile settings, but can update partnerName and selectedMascot
   await assertFails(updateDoc(doc(bobDb, 'profiles/p1'), { defaultCycleLength: 30 }));
+  await assertFails(updateDoc(doc(bobDb, 'profiles/p1'), { name: 'Hacked' }));
   await assertSucceeds(updateDoc(doc(bobDb, 'profiles/p1'), { partnerName: 'Bob' }));
+  await assertSucceeds(updateDoc(doc(bobDb, 'profiles/p1'), { selectedMascot: 'babyDino' }));
 });
 
 test('owner can evict partner and partner can self-leave', async () => {

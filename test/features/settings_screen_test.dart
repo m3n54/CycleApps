@@ -151,4 +151,34 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(() => controller.addListener(() {}), throwsFlutterError);
   });
+
+  testWidgets('shows Undang pasangan for owner and hides it for partner', (tester) async {
+    // Owner (u1) sees Undang pasangan
+    await pump(tester);
+    expect(find.text('Undang pasangan'), findsOneWidget);
+    expect(find.text('Buat kode undangan (berlaku 24 jam)'), findsOneWidget);
+    expect(find.text('Gabung dengan kode undangan'), findsOneWidget);
+
+    // Partner (u2) does not see Undang pasangan
+    final partnerAuth = MockFirebaseAuth(
+      signedIn: true,
+      mockUser: MockUser(uid: 'u2', email: 'partner@b.co'),
+    );
+    await db.doc('users/u2').set({'activeProfileId': 'p1'});
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(partnerAuth),
+        firestoreProvider.overrideWithValue(db),
+      ],
+      child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Mode Pasangan'), findsOneWidget);
+    expect(find.text('Undang pasangan'), findsNothing);
+    expect(find.text('Buat kode undangan (berlaku 24 jam)'), findsNothing);
+    expect(find.text('Gabung dengan kode undangan'), findsOneWidget);
+    expect(find.byKey(const Key('editProfileSettingsBtn')), findsOneWidget);
+  });
 }

@@ -89,6 +89,7 @@ service cloud.firestore {
             'signalReaction',
             'customStickers',
             'lastInteraction',
+            'selectedMascot',
             'anniversaryDate'
           ])
           && validProfileFields(request.resource.data))

@@ -334,9 +334,11 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
           TextField(
             key: const Key('quickLoveNoteInput'),
             controller: _noteController,
+            maxLength: 500,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _sendStandaloneNote(),
             decoration: InputDecoration(
+              counterText: '',
               hintText: 'Tulis pesan manis tambahan... (opsional)',
               hintStyle: TextStyle(
                 fontSize: 13,

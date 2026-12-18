@@ -163,20 +163,22 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    const Divider(height: 1),
-                    _SettingsTile(
-                      leading: CircleAvatar(
-                        backgroundColor: CycleColors.accent.withValues(alpha: 0.14),
-                        child: const Icon(Icons.group_add_rounded, color: CycleColors.accent),
+                    if (profile == null || profile.isOwner(user?.uid)) ...[
+                      const Divider(height: 1),
+                      _SettingsTile(
+                        leading: CircleAvatar(
+                          backgroundColor: CycleColors.accent.withValues(alpha: 0.14),
+                          child: const Icon(Icons.group_add_rounded, color: CycleColors.accent),
+                        ),
+                        title: const Text(
+                          'Undang pasangan',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text('Buat kode undangan (berlaku 24 jam)'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _invite(context, ref),
                       ),
-                      title: const Text(
-                        'Undang pasangan',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: const Text('Buat kode undangan (berlaku 24 jam)'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _invite(context, ref),
-                    ),
+                    ],
                     const Divider(height: 1),
                     _SettingsTile(
                       leading: CircleAvatar(

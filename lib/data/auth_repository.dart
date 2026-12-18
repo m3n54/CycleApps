@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class AuthRepository {
   AuthRepository(
@@ -32,7 +33,7 @@ class AuthRepository {
       } catch (_) {}
       return;
     }
-    if (_firestore != null) {
+    if (_firestore != null && !kIsWeb) {
       try {
         await _firestore.terminate();
         await _firestore.clearPersistence();
