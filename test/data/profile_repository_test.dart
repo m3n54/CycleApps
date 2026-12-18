@@ -5,18 +5,22 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/data/profile_repository.dart';
 
-class _PermissionDeniedBatchFirestore extends FakeFirebaseFirestore {
+class _ThrowingBatchFirestore extends FakeFirebaseFirestore {
+  _ThrowingBatchFirestore(this.errorCode);
+  final String errorCode;
+
   @override
-  WriteBatch batch() => _ThrowingWriteBatch(super.batch());
+  WriteBatch batch() => _ThrowingWriteBatch(super.batch(), errorCode);
 }
 
 class _ThrowingWriteBatch implements WriteBatch {
-  _ThrowingWriteBatch(this._inner);
+  _ThrowingWriteBatch(this._inner, this.errorCode);
   final WriteBatch _inner;
+  final String errorCode;
 
   @override
   Future<void> commit() => Future.error(
-        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+        FirebaseException(plugin: 'cloud_firestore', code: errorCode),
       );
 
   @override
@@ -165,21 +169,28 @@ void main() {
     );
   });
 
-  test('joinWithCode maps permission-denied to JoinException', () async {
-    final deniedDb = _PermissionDeniedBatchFirestore();
-    final deniedRepo = ProfileRepository(deniedDb);
-    final now = DateTime(2026, 10, 15, 10);
-    await deniedDb.collection('profiles').doc('p1').set({
+  Future<ProfileRepository> repoWithThrowingBatch(
+    String errorCode,
+    DateTime now,
+  ) async {
+    final throwingDb = _ThrowingBatchFirestore(errorCode);
+    await throwingDb.collection('profiles').doc('p1').set({
       'ownerUid': 'alice',
       'memberUids': ['alice'],
       'name': 'Alice',
     });
-    await deniedDb.collection('invites').doc('ABC234').set({
+    await throwingDb.collection('invites').doc('ABC234').set({
       'profileId': 'p1',
       'createdBy': 'alice',
       'expiresAt': Timestamp.fromDate(now.add(const Duration(hours: 2))),
       'usedBy': null,
     });
+    return ProfileRepository(throwingDb);
+  }
+
+  test('joinWithCode maps permission-denied to JoinException', () async {
+    final now = DateTime(2026, 10, 15, 10);
+    final deniedRepo = await repoWithThrowingBatch('permission-denied', now);
 
     expect(
       () => deniedRepo.joinWithCode(uid: 'charlie', rawCode: 'ABC234', now: now),
@@ -189,6 +200,18 @@ void main() {
           'message',
           'Gagal bergabung. Pastikan Anda belum tergabung dan kode belum digunakan.',
         ),
+      ),
+    );
+  });
+
+  test('joinWithCode rethrows non-permission-denied FirebaseException', () async {
+    final now = DateTime(2026, 10, 15, 10);
+    final unavailableRepo = await repoWithThrowingBatch('unavailable', now);
+
+    expect(
+      () => unavailableRepo.joinWithCode(uid: 'charlie', rawCode: 'ABC234', now: now),
+      throwsA(
+        isA<FirebaseException>().having((e) => e.code, 'code', 'unavailable'),
       ),
     );
   });

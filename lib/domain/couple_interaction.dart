@@ -140,16 +140,8 @@ class CoupleInteraction {
     );
   }
 
-  static DateTime _parseDateTime(dynamic val) {
-    if (val == null) return DateTime.now();
-    if (val is DateTime) return val.toLocal();
-    if (val is String) return (DateTime.tryParse(val) ?? DateTime.now()).toLocal();
-    try {
-      return ((val as dynamic).toDate() as DateTime).toLocal();
-    } catch (_) {
-      return DateTime.now();
-    }
-  }
+  static DateTime _parseDateTime(dynamic val) =>
+      _parseNullableDateTime(val) ?? DateTime.now();
 
   static DateTime? _parseNullableDateTime(dynamic val) {
     if (val == null) return null;

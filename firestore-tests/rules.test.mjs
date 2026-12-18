@@ -46,7 +46,7 @@ beforeEach(async () => {
       expiresAt: Timestamp.fromMillis(Date.now() + 3_600_000),
       usedBy: null,
     });
-    await setDoc(doc(db, 'invites/OLD234'), {
+    await setDoc(doc(db, 'invites/EXP234'), {
       profileId: 'p1',
       createdBy: 'alice',
       expiresAt: Timestamp.fromMillis(Date.now() - 1_000),
@@ -163,8 +163,8 @@ test('valid invite lets bob join atomically and read profile and days', async ()
 
 test('expired or missing invite cannot be used', async () => {
   const db = as('bob');
-  await assertFails(joinWithBatch(db, 'bob', 'p1', 'OLD234'));
-  await assertFails(joinWithBatch(db, 'bob', 'p1', 'NOPE22'));
+  await assertFails(joinWithBatch(db, 'bob', 'p1', 'EXP234'));
+  await assertFails(joinWithBatch(db, 'bob', 'p1', 'NAB234'));
   await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob') }));
 });
 
@@ -172,12 +172,26 @@ test('invite cannot be used to add someone else', async () => {
   await assertFails(joinWithBatch(as('bob'), 'bob', 'p1', 'ABC234', 'charlie'));
 });
 
-test('only owner can create valid invites for a profile', async () => {
+test('only owner can create valid invites for a profile and TTL is capped at 25h', async () => {
   const future = Timestamp.fromMillis(Date.now() + 3_600_000);
+  const clockSkew24h = Timestamp.fromMillis(Date.now() + 24 * 3_600_000 + 300_000);
+  const overLimit25h = Timestamp.fromMillis(Date.now() + 26 * 3_600_000);
   await assertSucceeds(setDoc(doc(as('alice'), 'invites/NEW234'), {
     profileId: 'p1',
     createdBy: 'alice',
     expiresAt: future,
+    usedBy: null,
+  }));
+  await assertSucceeds(setDoc(doc(as('alice'), 'invites/SKW234'), {
+    profileId: 'p1',
+    createdBy: 'alice',
+    expiresAt: clockSkew24h,
+    usedBy: null,
+  }));
+  await assertFails(setDoc(doc(as('alice'), 'invites/XVR234'), {
+    profileId: 'p1',
+    createdBy: 'alice',
+    expiresAt: overLimit25h,
     usedBy: null,
   }));
   await assertFails(setDoc(doc(as('alice'), 'invites/NEW235'), {
@@ -267,6 +281,7 @@ test('member cannot spoof senderUid on interactions', async () => {
   const aliceDb = as('alice');
   await assertFails(setDoc(doc(bobDb, 'profiles/p1/interactions/i1'), interaction('alice')));
   await assertFails(setDoc(doc(bobDb, 'profiles/p1/interactions/i1'), interaction('bob', { isRead: true })));
+  await assertFails(setDoc(doc(bobDb, 'profiles/p1/interactions/i1'), interaction('bob', { replyEmoji: '💖' })));
   await assertSucceeds(setDoc(doc(bobDb, 'profiles/p1/interactions/i1'), interaction('bob')));
 
   // Sender cannot mark/reply own interaction; partner can
