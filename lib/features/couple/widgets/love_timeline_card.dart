@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
 import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
@@ -60,7 +61,12 @@ class LoveTimelineCard extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim balasan: $e'),
+            content: Text(
+              friendlyErrorMessage(
+                e,
+                fallback: 'Gagal mengirim balasan. Silakan coba lagi.',
+              ),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );

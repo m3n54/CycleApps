@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -82,7 +83,12 @@ class _CoupleProfileEditDialogState
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal memperbarui profil: $e'),
+            content: Text(
+              friendlyErrorMessage(
+                e,
+                fallback: 'Gagal memperbarui profil. Silakan coba lagi.',
+              ),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );

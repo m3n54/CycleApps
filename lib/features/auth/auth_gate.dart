@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/error_messages.dart';
 import '../../state/providers.dart';
 import '../home/home_shell.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -14,13 +15,13 @@ class AuthGate extends ConsumerWidget {
     final auth = ref.watch(authStateProvider);
     return auth.when(
       loading: () => const _Loading(),
-      error: (e, _) => _Error('$e'),
+      error: (e, _) => _Error(friendlyErrorMessage(e)),
       data: (user) {
         if (user == null) return const LoginScreen();
         final active = ref.watch(activeProfileIdProvider);
         return active.when(
           loading: () => const _Loading(),
-          error: (e, _) => _Error('$e'),
+          error: (e, _) => _Error(friendlyErrorMessage(e)),
           data: (id) => id == null ? const OnboardingScreen() : const HomeShell(),
         );
       },
@@ -39,6 +40,12 @@ class _Error extends StatelessWidget {
   const _Error(this.message);
   final String message;
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(body: Center(child: Text('Terjadi kesalahan: $message')));
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(message, textAlign: TextAlign.center),
+          ),
+        ),
+      );
 }

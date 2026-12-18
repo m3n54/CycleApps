@@ -6,7 +6,9 @@
         android:label="Siklus"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round">
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
         <provider 
             android:name="sk.fourq.otaupdate.OtaUpdateFileProvider" 
             android:authorities="${applicationId}.ota_update_provider" 

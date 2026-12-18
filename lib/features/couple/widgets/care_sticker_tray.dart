@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/error_messages.dart';
 import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
@@ -28,6 +29,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
   void dispose() {
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _showErrorSnackBar(Object error, String fallback) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(friendlyErrorMessage(error, fallback: fallback)),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
   }
 
   String _chipLabel(CustomCoupleSticker sticker) {
@@ -89,14 +100,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
         ),
       );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mengirim perhatian: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
+      _showErrorSnackBar(e, 'Gagal mengirim perhatian. Silakan coba lagi.');
     } finally {
       if (mounted) {
         setState(() => _isSending = false);
@@ -139,14 +143,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
         ),
       );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mengirim pesan: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
+      _showErrorSnackBar(e, 'Gagal mengirim pesan. Silakan coba lagi.');
     } finally {
       if (mounted) {
         setState(() => _isSending = false);
@@ -192,14 +189,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
           );
         }
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Gagal menghapus stiker: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
+        _showErrorSnackBar(e, 'Gagal menghapus stiker. Silakan coba lagi.');
       }
     }
   }

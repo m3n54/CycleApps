@@ -148,7 +148,7 @@ class ProfileRepository {
         'signalReaction': reaction?.name,
       });
 
-  Stream<List<CoupleInteraction>> watchInteractions(String profileId, {int limit = 50}) {
+  Stream<List<CoupleInteraction>> watchInteractions(String profileId, {int limit = 200}) {
     return _db
         .collection('profiles')
         .doc(profileId)

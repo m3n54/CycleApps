@@ -279,5 +279,41 @@ void main() {
     expect(lastPartnerDoc.data()?['isRead'], isTrue);
     expect(ownDoc.data()?['isRead'], isFalse);
   });
+
+  test('watchInteractions returns more than 50 interactions under default limit and caps at 200', () async {
+    final batch = db.batch();
+    for (var i = 0; i < 60; i++) {
+      final ref = db.collection('profiles/p1/interactions').doc('m_$i');
+      batch.set(ref, {
+        'senderUid': 'u1',
+        'senderName': 'Nata',
+        'emoji': '💗',
+        'text': 'Pesan $i',
+        'createdAt': DateTime.utc(2026, 10, 1).add(Duration(minutes: i)).toIso8601String(),
+        'isRead': false,
+      });
+    }
+    await batch.commit();
+
+    final list60 = await repo.watchInteractions('p1').first;
+    expect(list60.length, 60);
+
+    final extraBatch = db.batch();
+    for (var i = 60; i < 205; i++) {
+      final ref = db.collection('profiles/p1/interactions').doc('m_$i');
+      extraBatch.set(ref, {
+        'senderUid': 'u1',
+        'senderName': 'Nata',
+        'emoji': '💗',
+        'text': 'Pesan $i',
+        'createdAt': DateTime.utc(2026, 10, 1).add(Duration(minutes: i)).toIso8601String(),
+        'isRead': false,
+      });
+    }
+    await extraBatch.commit();
+
+    final capped = await repo.watchInteractions('p1').first;
+    expect(capped.length, 200);
+  });
 }
 

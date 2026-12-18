@@ -44,6 +44,13 @@ app.*.map.json
 # Firebase / Secrets
 **/google-services.json
 **/firebase_options.dart.bak
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+*.jks
+*.keystore
+*.p12
+*.pem
+**/key.properties
 firestore-tests/node_modules/
 
 # Local Environment

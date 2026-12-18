@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/error_messages.dart';
 import '../../domain/couple_interaction.dart';
 import '../../domain/cycle_profile.dart';
 import '../../state/providers.dart';
@@ -198,7 +199,15 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
           return _buildConnectedView(context, profile);
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Terjadi kesalahan: $err')),
+        error: (err, stack) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              friendlyErrorMessage(err),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       ),
     );
   }

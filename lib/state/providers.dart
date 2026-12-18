@@ -41,8 +41,21 @@ final appUpdateControllerProvider =
 /// Di-override di test. Catatan: tidak otomatis berganti saat lewat tengah malam (cukup untuk MVP).
 final todayProvider = Provider<DateTime>((ref) => dateOnly(DateTime.now()));
 
-final authRepositoryProvider =
-    Provider<AuthRepository>((ref) => AuthRepository(ref.watch(firebaseAuthProvider)));
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final db = ref.watch(optionalFirestoreProvider);
+  return AuthRepository(
+    ref.watch(firebaseAuthProvider),
+    firestore: db,
+    onClearCache: db == null
+        ? null
+        : () async {
+            try {
+              await db.terminate();
+              await db.clearPersistence();
+            } catch (_) {}
+          },
+  );
+});
 final profileRepositoryProvider =
     Provider<ProfileRepository>((ref) => ProfileRepository(ref.watch(firestoreProvider)));
 final dayRepositoryProvider =

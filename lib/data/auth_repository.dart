@@ -1,8 +1,16 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthRepository {
-  AuthRepository(this._auth);
+  AuthRepository(
+    this._auth, {
+    this._firestore,
+    this._onClearCache,
+  });
+
   final FirebaseAuth _auth;
+  final FirebaseFirestore? _firestore;
+  final Future<void> Function()? _onClearCache;
 
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 
@@ -16,7 +24,21 @@ class AuthRepository {
 
   Future<void> sendPasswordReset(String email) => _auth.sendPasswordResetEmail(email: email.trim());
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    if (_onClearCache != null) {
+      try {
+        await _onClearCache();
+      } catch (_) {}
+      return;
+    }
+    if (_firestore != null) {
+      try {
+        await _firestore.terminate();
+        await _firestore.clearPersistence();
+      } catch (_) {}
+    }
+  }
 }
 
 String authErrorMessage(Object error) {
