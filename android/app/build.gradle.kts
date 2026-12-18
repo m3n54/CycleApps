@@ -53,11 +53,10 @@ android {
     buildTypes {
         release {
             val releaseConfig = signingConfigs.getByName("release")
-            signingConfig = if (releaseConfig.storeFile?.exists() == true) {
-                releaseConfig
-            } else {
-                signingConfigs.getByName("debug")
+            if (releaseConfig.storeFile?.exists() != true) {
+                throw GradleException("Missing release keystore configuration in android/key.properties")
             }
+            signingConfig = releaseConfig
         }
     }
 }

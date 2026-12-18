@@ -18,14 +18,19 @@ final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) => FirebaseAuth.instance);
 final firestoreProvider = Provider<FirebaseFirestore>((ref) => FirebaseFirestore.instance);
 
-final appUpdaterServiceProvider = Provider<AppUpdaterService>((ref) {
-  FirebaseFirestore? firestore;
+/// Mengembalikan `null` bila Firebase belum diinisialisasi (mis. pada widget test tanpa override).
+final optionalFirestoreProvider = Provider<FirebaseFirestore?>((ref) {
   try {
-    firestore = ref.watch(firestoreProvider);
-  } catch (_) {
-    firestore = null;
+    return ref.watch(firestoreProvider);
+  } on FirebaseException {
+    return null;
   }
-  return CombinedAppUpdaterService(firestore: firestore);
+});
+
+final appUpdaterServiceProvider = Provider<AppUpdaterService>((ref) {
+  return CombinedAppUpdaterService(
+    firestore: ref.watch(optionalFirestoreProvider),
+  );
 });
 
 final appUpdateControllerProvider =
@@ -47,43 +52,53 @@ final authStateProvider =
     StreamProvider<User?>((ref) => ref.watch(authRepositoryProvider).authStateChanges());
 
 final activeProfileIdProvider = StreamProvider<String?>((ref) {
-  final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return Stream.value(null);
-  return ref.watch(profileRepositoryProvider).watchActiveProfileId(user.uid);
+  final uid = ref.watch(authStateProvider.select((s) => s.valueOrNull?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(profileRepositoryProvider).watchActiveProfileId(uid);
 });
 
 final activeProfileProvider = StreamProvider<CycleProfile?>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((s) => s.valueOrNull));
   if (id == null) return Stream.value(null);
   return ref.watch(profileRepositoryProvider).watchProfile(id);
 });
 
 final dayEntriesProvider = StreamProvider<List<DayEntry>>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((s) => s.valueOrNull));
   if (id == null) return Stream.value(const <DayEntry>[]);
   return ref.watch(dayRepositoryProvider).watchAll(id);
 });
 
 final predictionProvider = Provider<CyclePrediction>((ref) {
-  final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
-  final profile = ref.watch(activeProfileProvider).valueOrNull;
+  final entries =
+      ref.watch(dayEntriesProvider.select((s) => s.valueOrNull)) ?? const <DayEntry>[];
+  final cycleDefaults = ref.watch(
+    activeProfileProvider.select(
+      (s) => (
+        s.valueOrNull?.defaultCycleLength ?? 28,
+        s.valueOrNull?.defaultPeriodLength ?? 5,
+      ),
+    ),
+  );
   return CyclePredictor.predict(
     entries: entries,
     today: ref.watch(todayProvider),
-    defaultCycleLength: profile?.defaultCycleLength ?? 28,
-    defaultPeriodLength: profile?.defaultPeriodLength ?? 5,
+    defaultCycleLength: cycleDefaults.$1,
+    defaultPeriodLength: cycleDefaults.$2,
   );
 });
 
 final coupleInteractionsProvider = StreamProvider<List<CoupleInteraction>>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((s) => s.valueOrNull));
   if (id == null) return Stream.value(const <CoupleInteraction>[]);
   return ref.watch(profileRepositoryProvider).watchInteractions(id);
 });
 
 final unreadCoupleInteractionsCountProvider = Provider<int>((ref) {
-  final interactions = ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
-  final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return 0;
-  return interactions.where((i) => !i.isRead && i.senderUid != user.uid).length;
+  final interactions =
+      ref.watch(coupleInteractionsProvider.select((s) => s.valueOrNull)) ??
+          const <CoupleInteraction>[];
+  final uid = ref.watch(authStateProvider.select((s) => s.valueOrNull?.uid));
+  if (uid == null) return 0;
+  return interactions.where((i) => !i.isRead && i.senderUid != uid).length;
 });

@@ -175,32 +175,33 @@ class HomeScreen extends ConsumerWidget {
     );
     final missions = PersonalCareAdvisor.missionsForPhase(phase);
     final dateSubtitle = _formatDate(today);
-    final updateState = ref.watch(appUpdateControllerProvider);
+    final updateNotifier = ref.read(appUpdateControllerProvider.notifier);
 
-    ref.listen<AppUpdateState>(appUpdateControllerProvider, (previous, next) {
-      if (previous?.phase != AppUpdatePhase.updateAvailable &&
-          next.phase == AppUpdatePhase.updateAvailable &&
-          !next.bannerDismissed) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            unawaited(
-              InAppUpdateDialog.showIfAvailable(
-                context: context,
-                updateState: next,
-                onDownload: () => unawaited(
-                  ref
-                      .read(appUpdateControllerProvider.notifier)
-                      .downloadAndApplyPatch(),
+    ref.listen<(AppUpdatePhase, bool)>(
+      appUpdateControllerProvider.select((s) => (s.phase, s.bannerDismissed)),
+      (previous, next) {
+        final (nextPhase, nextDismissed) = next;
+        if (previous?.$1 != AppUpdatePhase.updateAvailable &&
+            nextPhase == AppUpdatePhase.updateAvailable &&
+            !nextDismissed) {
+          final updateState = ref.read(appUpdateControllerProvider);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              unawaited(
+                InAppUpdateDialog.showIfAvailable(
+                  context: context,
+                  updateState: updateState,
+                  onDownload: () => unawaited(
+                    updateNotifier.downloadAndApplyPatch(),
+                  ),
+                  onDismiss: updateNotifier.dismissBanner,
                 ),
-                onDismiss: () => ref
-                    .read(appUpdateControllerProvider.notifier)
-                    .dismissBanner(),
-              ),
-            );
-          }
-        });
-      }
-    });
+              );
+            }
+          });
+        }
+      },
+    );
 
     // Incoming love interaction banner
     CoupleInteraction? incomingLove;
@@ -308,17 +309,20 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ],
 
-                // OTA Update Banner (Shorebird Code Push)
-                UpdateBannerCard(
-                  updateState: updateState,
-                  onDownload: () => unawaited(
-                    ref
-                        .read(appUpdateControllerProvider.notifier)
-                        .downloadAndApplyPatch(),
-                  ),
-                  onDismiss: () => ref
-                      .read(appUpdateControllerProvider.notifier)
-                      .dismissBanner(),
+                // OTA Update Banner (In-App Direct APK & Shorebird Code Push)
+                Consumer(
+                  builder: (context, ref, _) {
+                    final updateState = ref.watch(appUpdateControllerProvider);
+                    final notifier =
+                        ref.read(appUpdateControllerProvider.notifier);
+                    return UpdateBannerCard(
+                      updateState: updateState,
+                      onDownload: () => unawaited(
+                        notifier.downloadAndApplyPatch(),
+                      ),
+                      onDismiss: notifier.dismissBanner,
+                    );
+                  },
                 ),
 
                 // Mascot Companion Card

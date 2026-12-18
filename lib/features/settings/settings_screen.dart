@@ -243,29 +243,6 @@ class SettingsScreen extends ConsumerWidget {
     final profile = ref.watch(activeProfileProvider).valueOrNull;
     final user = ref.watch(authStateProvider).valueOrNull;
     final themeMode = ref.watch(themeModeProvider);
-    final updateState = ref.watch(appUpdateControllerProvider);
-
-    final String updateActionTitle;
-    final String updateActionSubtitle;
-    if (updateState.phase == AppUpdatePhase.updateAvailable) {
-      updateActionTitle = 'Unduh Pembaruan Sekarang';
-      updateActionSubtitle =
-          'Ada fitur baru! Ketuk untuk memperbarui tanpa instal ulang.';
-    } else if (updateState.phase == AppUpdatePhase.restartRequired) {
-      updateActionTitle = 'Pembaruan Siap Diterapkan';
-      updateActionSubtitle =
-          'Tutup dan buka kembali aplikasi untuk menikmati versi terbaru.';
-    } else if (updateState.phase == AppUpdatePhase.downloading) {
-      updateActionTitle = 'Mengunduh Pembaruan...';
-      updateActionSubtitle = 'Mohon tunggu sebentar...';
-    } else if (updateState.phase == AppUpdatePhase.checking) {
-      updateActionTitle = 'Memeriksa Pembaruan...';
-      updateActionSubtitle = 'Menghubungi server pembaruan...';
-    } else {
-      updateActionTitle = 'Cek Pembaruan Aplikasi';
-      updateActionSubtitle =
-          'Periksa update terbaru secara instan tanpa hapus aplikasi';
-    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Profil')),
@@ -339,7 +316,7 @@ class SettingsScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '🌸 ' + (profile.name.isNotEmpty ? profile.name : '-'),
+                                    '🌸 ${profile.name.isNotEmpty ? profile.name : '-'}',
                                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                                   ),
                                 ],
@@ -357,7 +334,7 @@ class SettingsScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '💙 ' + (profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'),
+                                    '💙 ${profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'}',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 14,
@@ -460,54 +437,92 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // App Update & Version Card (Shorebird OTA)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  children: [
-                    _SettingsTile(
-                      leading: CircleAvatar(
-                        backgroundColor: CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(
-                          Icons.verified_outlined,
-                          color: CycleColors.primary,
+            // App Update & Version Card (In-App Direct APK & Shorebird OTA)
+            Consumer(
+              builder: (context, ref, _) {
+                final updateState = ref.watch(appUpdateControllerProvider);
+                final (updateActionTitle, updateActionSubtitle) =
+                    switch (updateState.phase) {
+                  AppUpdatePhase.updateAvailable => (
+                    'Unduh Pembaruan Sekarang',
+                    'Ada fitur baru! Ketuk untuk memperbarui tanpa instal ulang.',
+                  ),
+                  AppUpdatePhase.installerLaunched => (
+                    'Pemasangan APK Dibuka',
+                    'Ikuti jendela installer Android untuk menyelesaikan pembaruan.',
+                  ),
+                  AppUpdatePhase.restartRequired => (
+                    'Pembaruan Siap Diterapkan',
+                    'Tutup dan buka kembali aplikasi untuk menikmati versi terbaru.',
+                  ),
+                  AppUpdatePhase.downloading => (
+                    'Mengunduh Pembaruan...',
+                    updateState.downloadProgress > 0
+                        ? 'Mengunduh pembaruan (${updateState.downloadProgress}%)...'
+                        : 'Mohon tunggu sebentar...',
+                  ),
+                  AppUpdatePhase.checking => (
+                    'Memeriksa Pembaruan...',
+                    'Menghubungi server pembaruan...',
+                  ),
+                  _ => (
+                    'Cek Pembaruan Aplikasi',
+                    'Periksa update terbaru secara instan tanpa hapus aplikasi',
+                  ),
+                };
+
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      children: [
+                        _SettingsTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                CycleColors.primary.withValues(alpha: 0.14),
+                            child: const Icon(
+                              Icons.verified_outlined,
+                              color: CycleColors.primary,
+                            ),
+                          ),
+                          title: const Text(
+                            'Versi Aplikasi Siklus',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(updateState.versionSubtitle),
                         ),
-                      ),
-                      title: const Text(
-                        'Versi Aplikasi Siklus',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(updateState.versionSubtitle),
-                    ),
-                    const Divider(height: 1),
-                    _SettingsTile(
-                      leading: CircleAvatar(
-                        backgroundColor: CycleColors.accent.withValues(alpha: 0.14),
-                        child: const Icon(
-                          Icons.system_update_rounded,
-                          color: CycleColors.accent,
+                        const Divider(height: 1),
+                        _SettingsTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                CycleColors.accent.withValues(alpha: 0.14),
+                            child: const Icon(
+                              Icons.system_update_rounded,
+                              color: CycleColors.accent,
+                            ),
+                          ),
+                          title: Text(
+                            updateActionTitle,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(updateActionSubtitle),
+                          trailing: updateState.isBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.refresh_rounded),
+                          onTap: updateState.isBusy
+                              ? null
+                              : () => _handleUpdateAction(context, ref),
                         ),
-                      ),
-                      title: Text(
-                        updateActionTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(updateActionSubtitle),
-                      trailing: updateState.isBusy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh_rounded),
-                      onTap: updateState.isBusy
-                          ? null
-                          : () => _handleUpdateAction(context, ref),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
 

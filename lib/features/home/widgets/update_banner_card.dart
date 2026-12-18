@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/app_updater_service.dart';
 import '../../../state/update_controller.dart';
 import '../../../theme/cycle_theme.dart';
 
@@ -23,20 +24,33 @@ class UpdateBannerCard extends StatelessWidget {
 
     final theme = Theme.of(context);
     final isDownloading = updateState.phase == AppUpdatePhase.downloading;
+    final isInstallerLaunched =
+        updateState.phase == AppUpdatePhase.installerLaunched;
     final isRestartRequired =
         updateState.phase == AppUpdatePhase.restartRequired;
+    final isCompleted = isInstallerLaunched || isRestartRequired;
+    final isApk = updateState.updateSource == AppUpdateSource.apk ||
+        updateState.releaseInfo != null;
 
     final String title;
     final String subtitle;
     if (isDownloading) {
       title = '⏳ Mengunduh Pembaruan...';
-      subtitle = updateState.downloadProgress > 0
-          ? 'Sedang mengunduh APK (${updateState.downloadProgress}%). Installer akan terbuka otomatis.'
-          : 'Menghubungkan ke server pembaruan...';
+      if (updateState.downloadProgress > 0) {
+        subtitle = isApk
+            ? 'Sedang mengunduh APK (${updateState.downloadProgress}%). Installer akan terbuka otomatis.'
+            : 'Sedang mengunduh patch pembaruan (${updateState.downloadProgress}%)...';
+      } else {
+        subtitle = 'Menghubungkan ke server pembaruan...';
+      }
+    } else if (isInstallerLaunched) {
+      title = '🎉 Pembaruan Siap Dipasang!';
+      subtitle =
+          'Jendela pemasangan APK telah dibuka. Ikuti instruksi di layar untuk menyelesaikan pembaruan.';
     } else if (isRestartRequired) {
       title = '🎉 Pembaruan Siap Dipasang!';
       subtitle =
-          'File update selesai diunduh. Ketuk tombol untuk membuka jendela pemasangan Android.';
+          'Patch pembaruan selesai diunduh. Tutup dan buka kembali aplikasi Siklus untuk menerapkan versi terbaru.';
     } else {
       final versionName = updateState.releaseInfo?.versionName;
       title = versionName != null
@@ -78,7 +92,7 @@ class UpdateBannerCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isRestartRequired
+                  isCompleted
                       ? Icons.check_circle_outline_rounded
                       : Icons.system_update_rounded,
                   size: 20,
@@ -100,7 +114,8 @@ class UpdateBannerCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.78),
                         height: 1.35,
                       ),
                     ),
@@ -123,7 +138,8 @@ class UpdateBannerCard extends StatelessWidget {
               children: [
                 Text(
                   'Mengunduh...',
-                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(
                   '${updateState.downloadProgress}%',
@@ -146,6 +162,34 @@ class UpdateBannerCard extends StatelessWidget {
                 color: CycleColors.primary,
               ),
             ),
+          ] else if (isCompleted) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CycleColors.primary,
+                  side: BorderSide(
+                    color: CycleColors.primary.withValues(alpha: 0.45),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: onDismiss,
+                icon: Icon(
+                  isInstallerLaunched
+                      ? Icons.install_mobile_rounded
+                      : Icons.restart_alt_rounded,
+                  size: 16,
+                ),
+                label: const Text(
+                  'Tutup',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
           ] else ...[
             const SizedBox(height: 10),
             Align(
@@ -160,13 +204,10 @@ class UpdateBannerCard extends StatelessWidget {
                   ),
                 ),
                 onPressed: onDownload,
-                icon: Icon(
-                  isRestartRequired ? Icons.install_mobile_rounded : Icons.download_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  isRestartRequired ? 'Pasang Sekarang' : 'Perbarui Sekarang',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text(
+                  'Perbarui Sekarang',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
