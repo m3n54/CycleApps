@@ -39,11 +39,25 @@ void main() {
       expect(periods.single.start, DateTime(2026, 1, 1));
       expect(periods.single.end, DateTime(2026, 1, 3));
     });
+
+    test('skips entries with malformed or invalid calendar dates', () {
+      final entries = [
+        const DayEntry(date: '', flow: FlowLevel.heavy),
+        const DayEntry(date: 'not-a-date', flow: FlowLevel.medium),
+        const DayEntry(date: '2026-02-31', flow: FlowLevel.light),
+        const DayEntry(date: '2026-01-01', flow: FlowLevel.medium),
+        const DayEntry(date: '2026-01-02', flow: FlowLevel.heavy),
+      ];
+      final periods = CyclePredictor.detectPeriods(entries);
+      expect(periods.length, 1);
+      expect(periods.single.start, DateTime(2026, 1, 1));
+      expect(periods.single.end, DateTime(2026, 1, 2));
+    });
   });
 
   group('predict', () {
     test('no data → defaults and no dates', () {
-      final p = CyclePredictor.predict(entries: const [], today: DateTime(2026, 1, 10));
+      final p = CyclePredictor.predict(entries: const []);
       expect(p.avgCycleLength, 28);
       expect(p.avgPeriodLength, 5);
       expect(p.nextPeriodStart, isNull);
@@ -54,7 +68,6 @@ void main() {
     test('single period uses default cycle length', () {
       final p = CyclePredictor.predict(
         entries: period(DateTime(2026, 1, 1)),
-        today: DateTime(2026, 1, 10),
       );
       expect(p.avgCycleLength, 28);
       expect(p.avgPeriodLength, 3);
@@ -70,7 +83,7 @@ void main() {
         ...period(DateTime(2026, 1, 29)), // 28 hari
         ...period(DateTime(2026, 2, 28)), // 30 hari
       ];
-      final p = CyclePredictor.predict(entries: entries, today: DateTime(2026, 3, 5));
+      final p = CyclePredictor.predict(entries: entries);
       expect(p.avgCycleLength, 29);
       expect(p.nextPeriodStart, DateTime(2026, 3, 29));
     });
@@ -81,7 +94,7 @@ void main() {
         ...period(DateTime(2026, 4, 1)), // 90 hari → diabaikan
         ...period(DateTime(2026, 4, 29)), // 28 hari
       ];
-      final p = CyclePredictor.predict(entries: entries, today: DateTime(2026, 5, 1));
+      final p = CyclePredictor.predict(entries: entries);
       expect(p.avgCycleLength, 28);
       expect(p.nextPeriodStart, DateTime(2026, 5, 27));
     });
@@ -96,14 +109,13 @@ void main() {
         starts.add(addDays(starts.last, 28));
       }
       final entries = [for (final s in starts) ...period(s)];
-      final p = CyclePredictor.predict(entries: entries, today: starts.last);
+      final p = CyclePredictor.predict(entries: entries);
       expect(p.avgCycleLength, 28);
     });
 
     test('respects custom defaults', () {
       final p = CyclePredictor.predict(
         entries: period(DateTime(2026, 1, 1)),
-        today: DateTime(2026, 1, 2),
         defaultCycleLength: 32,
       );
       expect(p.nextPeriodStart, DateTime(2026, 2, 2));
@@ -112,7 +124,6 @@ void main() {
     test('day predicates and lateness', () {
       final p = CyclePredictor.predict(
         entries: period(DateTime(2026, 1, 1)),
-        today: DateTime(2026, 1, 10),
       );
       expect(p.isPredictedPeriod(DateTime(2026, 1, 29)), isTrue);
       expect(p.isPredictedPeriod(DateTime(2026, 1, 31)), isTrue); // avgPeriod 3

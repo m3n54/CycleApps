@@ -9,6 +9,7 @@ import 'package:siklus/domain/cycle_profile.dart';
 import 'package:siklus/domain/day_entry.dart';
 import 'package:siklus/features/couple/couple_space_screen.dart';
 import 'package:siklus/features/home/home_screen.dart';
+import 'package:siklus/features/home/widgets/today_summary_card.dart';
 import 'package:siklus/features/insights/insights_screen.dart';
 import 'package:siklus/state/providers.dart';
 import 'package:siklus/theme/cycle_theme.dart';
@@ -366,5 +367,23 @@ void main() {
 
     expect(callbackCount, 1);
     expect(find.byType(CoupleSpaceScreen), findsNothing);
+  });
+
+  testWidgets('TodaySummaryCard triggers onViewInsights callback standalone', (tester) async {
+    var tapped = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CycleTheme.lightTheme,
+        home: Scaffold(
+          body: TodaySummaryCard(
+            onViewInsights: () => tapped++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('viewInsightsButton')));
+    await tester.pump();
+    expect(tapped, 1);
   });
 }

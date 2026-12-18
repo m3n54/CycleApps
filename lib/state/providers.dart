@@ -82,7 +82,6 @@ final predictionProvider = Provider<CyclePrediction>((ref) {
   );
   return CyclePredictor.predict(
     entries: entries,
-    today: ref.watch(todayProvider),
     defaultCycleLength: cycleDefaults.$1,
     defaultPeriodLength: cycleDefaults.$2,
   );

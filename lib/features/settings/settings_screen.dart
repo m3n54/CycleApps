@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/cycle_predictor.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
-import '../calendar/prediction_summary.dart';
-import '../common/widgets/responsive_bounds.dart';
 import '../couple/widgets/couple_profile_edit_dialog.dart';
 import '../couple/widgets/invite_join_dialogs.dart';
 
@@ -64,10 +63,9 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Profil')),
       body: SafeArea(
-        child: ResponsiveBounds(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
             // Profile Card
             Card(
               child: Padding(
@@ -377,7 +375,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ],
-        ),
         ),
       ),
     );

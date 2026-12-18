@@ -18,19 +18,6 @@ class CycleDial extends StatelessWidget {
   final DateTime today;
   final double size;
 
-  static Color colorForPhase(CyclePhase phase) {
-    switch (phase) {
-      case CyclePhase.menstrual:
-        return CycleColors.phaseMenstrual;
-      case CyclePhase.follicular:
-        return CycleColors.phaseFollicular;
-      case CyclePhase.ovulation:
-        return CycleColors.phaseOvulation;
-      case CyclePhase.luteal:
-        return CycleColors.phaseLuteal;
-    }
-  }
-
   static IconData iconForPhase(CyclePhase phase) {
     switch (phase) {
       case CyclePhase.menstrual:

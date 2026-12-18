@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';

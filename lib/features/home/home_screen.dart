@@ -14,8 +14,8 @@ import '../../domain/personal_care_advisor.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
-import '../common/widgets/responsive_bounds.dart';
 import '../couple/couple_space_screen.dart';
+import '../insights/insights_screen.dart';
 import '../log/day_log_screen.dart';
 import 'widgets/body_explainer_card.dart';
 import 'widgets/couple_care_card.dart';
@@ -231,9 +231,8 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: ResponsiveBounds(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -495,12 +494,18 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
 
                 // Today's Recorded Summary Card
-                TodaySummaryCard(entry: todayEntry),
+                TodaySummaryCard(
+                  entry: todayEntry,
+                  onViewInsights: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const InsightsScreen(),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
   }
-}

@@ -140,9 +140,6 @@ class CycleProfile {
       anniversaryDate: parsedAnniversary,
     );
   }
-
-  factory CycleProfile.fromDoc(dynamic doc) =>
-      CycleProfile.fromMap(doc.id as String, (doc.data() as Map<String, dynamic>?) ?? {});
 }
 
 T? _enumOrNull<T extends Enum>(List<T> values, Object? name) {

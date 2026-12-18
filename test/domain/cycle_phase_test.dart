@@ -9,7 +9,6 @@ void main() {
     test('returns null cycleDayNumber and luteal phase when periods is empty', () {
       final prediction = CyclePredictor.predict(
         entries: const [],
-        today: DateTime(2026, 10, 15),
       );
       expect(prediction.cycleDayNumber(DateTime(2026, 10, 15)), isNull);
       expect(prediction.currentPhase(DateTime(2026, 10, 15)), CyclePhase.luteal);
@@ -21,7 +20,6 @@ void main() {
       ];
       final prediction = CyclePredictor.predict(
         entries: entries,
-        today: DateTime(2026, 10, 5),
       );
       expect(prediction.cycleDayNumber(DateTime(2026, 10, 4)), isNull);
       expect(prediction.cycleDayNumber(DateTime(2026, 10, 5)), 1);
@@ -39,7 +37,6 @@ void main() {
       ];
       final prediction = CyclePredictor.predict(
         entries: entries,
-        today: DateTime(2026, 10, 15),
       );
 
       // Menstrual phase (Oct 1 - Oct 3)

@@ -46,6 +46,19 @@ void main() {
     expect(e.note, '');
   });
 
+  test('fromMap guards missing or non-string date without throwing TypeError', () {
+    final missingDate = DayEntry.fromMap({'flow': 'medium'});
+    expect(missingDate.date, '');
+    expect(missingDate.flow, FlowLevel.medium);
+
+    final nullDate = DayEntry.fromMap({'date': null, 'note': 'ok'});
+    expect(nullDate.date, '');
+    expect(nullDate.note, 'ok');
+
+    final intDate = DayEntry.fromMap({'date': 20261015});
+    expect(intDate.date, '');
+  });
+
   test('isPeriodDay excludes spotting', () {
     expect(const DayEntry(date: 'x', flow: FlowLevel.light).isPeriodDay, isTrue);
     expect(const DayEntry(date: 'x', flow: FlowLevel.spotting).isPeriodDay, isFalse);

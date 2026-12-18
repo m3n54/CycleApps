@@ -24,7 +24,7 @@ void main() {
     const DayEntry(date: '2026-01-07', moods: {Mood.sad}),
   ];
   final byDate = {for (final e in entries) e.date: e};
-  final prediction = CyclePredictor.predict(entries: entries, today: DateTime(2026, 1, 10));
+  final prediction = CyclePredictor.predict(entries: entries);
 
   test('markerFor follows priority', () {
     expect(markerFor(DateTime(2026, 1, 2), byDate, prediction), DayMarker.period);
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('predictionSummary covers all states', () {
-    final empty = CyclePredictor.predict(entries: const [], today: DateTime(2026, 1, 1));
+    final empty = CyclePredictor.predict(entries: const []);
     expect(predictionSummary(empty, DateTime(2026, 1, 1)), 'Catat haid pertama untuk melihat prediksi.');
     expect(predictionSummary(prediction, DateTime(2026, 1, 19)), 'Haid berikutnya dalam 10 hari');
     expect(predictionSummary(prediction, DateTime(2026, 1, 29)), 'Haid diperkirakan mulai hari ini');

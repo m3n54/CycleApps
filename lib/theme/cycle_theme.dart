@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../domain/cycle_phase.dart';
+
 class CycleColors {
   CycleColors._();
 
@@ -63,7 +65,7 @@ class CycleTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
-        primary: Color(0xFFF472B6),
+        primary: CycleColors.primaryDark,
         secondary: Color(0xFFFB7185),
         surface: CycleColors.surfaceDark,
         error: Color(0xFFEF4444),
@@ -97,4 +99,17 @@ bool shouldRunAmbientAnimations(BuildContext context) {
   if (!TickerMode.valuesOf(context).enabled) return false;
   final bindingName = WidgetsBinding.instance.runtimeType.toString();
   return !bindingName.contains('Test');
+}
+
+Color colorForPhase(CyclePhase phase) {
+  switch (phase) {
+    case CyclePhase.menstrual:
+      return CycleColors.phaseMenstrual;
+    case CyclePhase.follicular:
+      return CycleColors.phaseFollicular;
+    case CyclePhase.ovulation:
+      return CycleColors.phaseOvulation;
+    case CyclePhase.luteal:
+      return CycleColors.phaseLuteal;
+  }
 }
