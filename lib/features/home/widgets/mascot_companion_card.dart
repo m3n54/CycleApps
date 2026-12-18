@@ -39,9 +39,21 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     );
-    final bindingName = WidgetsBinding.instance.runtimeType.toString();
-    if (!bindingName.contains('Test')) {
-      _floatController.repeat(reverse: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAmbientAnimation();
+  }
+
+  void _syncAmbientAnimation() {
+    if (shouldRunAmbientAnimations(context)) {
+      if (!_floatController.isAnimating) {
+        _floatController.repeat(reverse: true);
+      }
+    } else if (_floatController.isAnimating) {
+      _floatController.stop();
     }
   }
 
@@ -121,6 +133,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       },
     );
 
+    if (!mounted) return;
     if (chosen != null && chosen != widget.character) {
       widget.onSelectMascot(chosen);
     }
@@ -220,22 +233,24 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  AnimatedBuilder(
-                    animation: _floatController,
-                    builder: (context, child) {
-                      final dy = (_floatController.value - 0.5) * 6.0;
-                      return Transform.translate(
-                        offset: Offset(0, dy),
-                        child: child,
-                      );
-                    },
-                    child: SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: CustomPaint(
-                        painter: _MascotVectorPainter(
-                          character: widget.character,
-                          moodState: moodState,
+                  RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _floatController,
+                      builder: (context, child) {
+                        final dy = (_floatController.value - 0.5) * 6.0;
+                        return Transform.translate(
+                          offset: Offset(0, dy),
+                          child: child,
+                        );
+                      },
+                      child: SizedBox(
+                        width: 68,
+                        height: 68,
+                        child: CustomPaint(
+                          painter: _MascotVectorPainter(
+                            character: widget.character,
+                            moodState: moodState,
+                          ),
                         ),
                       ),
                     ),

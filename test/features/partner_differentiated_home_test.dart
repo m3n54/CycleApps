@@ -327,4 +327,44 @@ void main() {
 
     expect(find.textContaining('Pasangan baru saja mengirim:'), findsOneWidget);
   });
+
+  testWidgets('HomeScreen invokes onOpenCoupleSpace callback instead of pushing route when provided',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    final partnerUser = MockUser(uid: 'u2', email: 'partner@example.com');
+    var callbackCount = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          todayProvider.overrideWithValue(DateTime(2026, 10, 17)),
+          firestoreProvider.overrideWithValue(db),
+          activeProfileIdProvider.overrideWith((ref) => Stream.value('p1')),
+          activeProfileProvider.overrideWith(
+            (ref) => Stream.value(
+              const CycleProfile(
+                id: 'p1',
+                name: 'Nata',
+                ownerUid: 'u1',
+                memberUids: ['u1', 'u2'],
+              ),
+            ),
+          ),
+          dayEntriesProvider.overrideWith((ref) => Stream.value(const <DayEntry>[])),
+          authStateProvider.overrideWith((ref) => Stream.value(partnerUser)),
+        ],
+        child: MaterialApp(
+          theme: CycleTheme.lightTheme,
+          home: HomeScreen(onOpenCoupleSpace: () => callbackCount++),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('partnerSendLoveBtn')));
+    await tester.pumpAndSettle();
+
+    expect(callbackCount, 1);
+    expect(find.byType(CoupleSpaceScreen), findsNothing);
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/features/settings/settings_screen.dart';
@@ -98,5 +99,56 @@ void main() {
     final doc = await db.doc('profiles/p1').get();
     expect(doc.data()?['name'], 'Sari Cinta');
     expect(doc.data()?['partnerName'], 'Budi Sayang');
+  });
+
+  testWidgets('invite dialog copies code to clipboard, shows snackbar, and closes', (tester) async {
+    String? copiedText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copiedText = (call.arguments as Map?)?['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await pump(tester);
+    await tester.tap(find.text('Undang pasangan'));
+    await tester.pumpAndSettle();
+
+    final invites = await db.collection('invites').get();
+    final code = invites.docs.single.id;
+    expect(find.text(code), findsOneWidget);
+
+    await tester.tap(find.text('Salin'));
+    await tester.pumpAndSettle();
+
+    expect(copiedText, code);
+    expect(find.text('Kode undangan berhasil disalin!'), findsOneWidget);
+    expect(find.text(code), findsNothing);
+  });
+
+  testWidgets('join dialog validates empty code and disposes TextEditingController on cancel', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Gabung dengan kode undangan'));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<TextField>(find.byKey(const Key('joinCodeInput'))).controller!;
+
+    // Empty submit shows validation error
+    await tester.tap(find.byKey(const Key('submitJoinCodeBtn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan kode undangan'), findsOneWidget);
+
+    // Dismissing dialog cleanly disposes TextEditingController
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(() => controller.addListener(() {}), throwsFlutterError);
   });
 }

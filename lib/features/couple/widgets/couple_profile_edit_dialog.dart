@@ -179,13 +179,21 @@ class _CoupleProfileEditDialogState
             InkWell(
               key: const Key('pickAnniversaryDateBtn'),
               onTap: () async {
+                final firstDate = DateTime(1970);
+                final lastDate = today.isBefore(firstDate) ? firstDate : today;
+                var initialDate = _selectedDate ?? lastDate;
+                if (initialDate.isBefore(firstDate)) {
+                  initialDate = firstDate;
+                } else if (initialDate.isAfter(lastDate)) {
+                  initialDate = lastDate;
+                }
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _selectedDate ?? today,
-                  firstDate: DateTime(1970),
-                  lastDate: today,
+                  initialDate: initialDate,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
                 );
-                if (picked != null) {
+                if (picked != null && mounted) {
                   setState(() => _selectedDate = picked);
                 }
               },

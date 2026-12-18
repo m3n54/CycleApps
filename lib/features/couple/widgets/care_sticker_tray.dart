@@ -48,9 +48,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
       case 'default_care_8':
         return 'Kangen Banget';
       default:
-        return sticker.text.length > 14
-            ? '${sticker.text.substring(0, 14)}…'
-            : sticker.text;
+        return truncateRunes(sticker.text, 14);
     }
   }
 
@@ -60,13 +58,10 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null) return;
 
-    final isOwner = widget.profile.isOwner(user.uid);
-    final partnerFallback = widget.profile.partnerName.trim().isNotEmpty
-        ? widget.profile.partnerName.trim()
-        : 'Pasangan';
-    final senderName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (isOwner ? widget.profile.name : partnerFallback);
+    final senderName = widget.profile.senderDisplayName(
+      uid: user.uid,
+      authDisplayName: user.displayName,
+    );
 
     final note = _noteController.text.trim();
 
@@ -82,17 +77,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
             customNote: note.isNotEmpty ? note : null,
           );
 
+      if (!mounted) return;
       _noteController.clear();
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${sticker.emoji} Perhatian manis terkirim!'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${sticker.emoji} Perhatian manis terkirim!'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -116,13 +110,10 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null) return;
 
-    final isOwner = widget.profile.isOwner(user.uid);
-    final partnerFallback = widget.profile.partnerName.trim().isNotEmpty
-        ? widget.profile.partnerName.trim()
-        : 'Pasangan';
-    final senderName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (isOwner ? widget.profile.name : partnerFallback);
+    final senderName = widget.profile.senderDisplayName(
+      uid: user.uid,
+      authDisplayName: user.displayName,
+    );
 
     setState(() => _isSending = true);
 
@@ -136,17 +127,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
             customNote: null,
           );
 
+      if (!mounted) return;
       _noteController.clear();
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('💌 Pesan manis terkirim!'),
-            duration: Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('💌 Pesan manis terkirim!'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

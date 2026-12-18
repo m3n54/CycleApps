@@ -112,7 +112,10 @@ class LoveTimelineCard extends ConsumerWidget {
                     ? CycleColors.primary.withValues(alpha: 0.15)
                     : CycleColors.secondary.withValues(alpha: 0.15),
                 child: Text(
-                  isMe ? 'K' : (interaction.senderName.isNotEmpty ? interaction.senderName[0] : 'P'),
+                  isMe
+                      ? 'K'
+                      : firstGraphemeOrRune(interaction.senderName, fallback: 'P')
+                          .toUpperCase(),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,

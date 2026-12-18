@@ -91,3 +91,10 @@ class CycleTheme {
     );
   }
 }
+
+bool shouldRunAmbientAnimations(BuildContext context) {
+  if (MediaQuery.disableAnimationsOf(context)) return false;
+  if (!TickerMode.valuesOf(context).enabled) return false;
+  final bindingName = WidgetsBinding.instance.runtimeType.toString();
+  return !bindingName.contains('Test');
+}

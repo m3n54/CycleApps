@@ -37,6 +37,33 @@ class CycleProfile {
 
   bool get hasPartner => memberUids.length > 1;
 
+  String displayNameForUser(
+    String? uid, {
+    String? authDisplayName,
+    String fallback = 'Kamu',
+  }) {
+    final trimmedAuth = authDisplayName?.trim() ?? '';
+    if (trimmedAuth.isNotEmpty) return trimmedAuth;
+    final roleName = (isOwner(uid) ? name : partnerName).trim();
+    if (roleName.isNotEmpty) return roleName;
+    return fallback;
+  }
+
+  String partnerDisplayNameForUser(
+    String? uid, {
+    String fallback = 'Pasangan',
+  }) {
+    final partnerSideName = (isOwner(uid) ? partnerName : name).trim();
+    return partnerSideName.isNotEmpty ? partnerSideName : fallback;
+  }
+
+  String senderDisplayName({required String? uid, String? authDisplayName}) =>
+      displayNameForUser(
+        uid,
+        authDisplayName: authDisplayName,
+        fallback: 'Pasangan',
+      );
+
   CycleProfile copyWith({
     String? id,
     String? ownerUid,
@@ -123,4 +150,17 @@ T? _enumOrNull<T extends Enum>(List<T> values, Object? name) {
     if (v.name == name) return v;
   }
   return null;
+}
+
+String firstGraphemeOrRune(String input, {String fallback = ''}) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty) return fallback;
+  return String.fromCharCode(trimmed.runes.first);
+}
+
+String truncateRunes(String input, int maxRunes) {
+  if (maxRunes <= 0) return input.isEmpty ? '' : '…';
+  final runes = input.runes;
+  if (runes.length <= maxRunes) return input;
+  return '${String.fromCharCodes(runes.take(maxRunes))}…';
 }

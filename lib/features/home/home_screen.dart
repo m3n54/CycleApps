@@ -28,7 +28,9 @@ import 'widgets/in_app_update_dialog.dart';
 import 'widgets/update_banner_card.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenCoupleSpace});
+
+  final VoidCallback? onOpenCoupleSpace;
 
   String _formatDate(DateTime date) {
     try {
@@ -47,6 +49,10 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _openCoupleSpace(BuildContext context) {
+    if (onOpenCoupleSpace != null) {
+      onOpenCoupleSpace!();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const CoupleSpaceScreen(),
@@ -175,7 +181,6 @@ class HomeScreen extends ConsumerWidget {
     );
     final missions = PersonalCareAdvisor.missionsForPhase(phase);
     final dateSubtitle = _formatDate(today);
-    final updateNotifier = ref.read(appUpdateControllerProvider.notifier);
 
     ref.listen<(AppUpdatePhase, bool)>(
       appUpdateControllerProvider.select((s) => (s.phase, s.bannerDismissed)),
@@ -184,6 +189,7 @@ class HomeScreen extends ConsumerWidget {
         if (previous?.$1 != AppUpdatePhase.updateAvailable &&
             nextPhase == AppUpdatePhase.updateAvailable &&
             !nextDismissed) {
+          final updateNotifier = ref.read(appUpdateControllerProvider.notifier);
           final updateState = ref.read(appUpdateControllerProvider);
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -332,11 +338,14 @@ class HomeScreen extends ConsumerWidget {
                   todayEntry: todayEntry,
                   isPartner: isPartner,
                   partnerName: profileName,
-                  onSelectMascot: (mascot) => _updateMascot(
-                    ref: ref,
-                    profileId: profileId ?? profile?.id,
-                    mascot: mascot,
-                  ),
+                  onSelectMascot: (mascot) {
+                    if (!context.mounted) return;
+                    _updateMascot(
+                      ref: ref,
+                      profileId: profileId ?? profile?.id,
+                      mascot: mascot,
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
 

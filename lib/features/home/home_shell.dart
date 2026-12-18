@@ -36,11 +36,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return Scaffold(
       body: IndexedStack(
         index: _index,
-        children: const [
-          HomeScreen(),
-          CalendarScreen(),
-          CoupleSpaceScreen(),
-          SettingsScreen(),
+        children: [
+          TickerMode(
+            enabled: _index == 0,
+            child: HomeScreen(
+              onOpenCoupleSpace: () => setState(() => _index = 2),
+            ),
+          ),
+          TickerMode(
+            enabled: _index == 1,
+            child: const CalendarScreen(),
+          ),
+          TickerMode(
+            enabled: _index == 2,
+            child: CoupleSpaceScreen(isVisible: _index == 2),
+          ),
+          TickerMode(
+            enabled: _index == 3,
+            child: const SettingsScreen(),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
