@@ -91,8 +91,8 @@ class CoupleInteraction {
         'customNote': customNote,
         'replyEmoji': replyEmoji,
         'replyText': replyText,
-        'repliedAt': repliedAt?.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
+        'repliedAt': repliedAt?.toUtc().toIso8601String(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
         'isRead': isRead,
       };
 
@@ -142,10 +142,10 @@ class CoupleInteraction {
 
   static DateTime _parseDateTime(dynamic val) {
     if (val == null) return DateTime.now();
-    if (val is DateTime) return val;
-    if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
+    if (val is DateTime) return val.toLocal();
+    if (val is String) return (DateTime.tryParse(val) ?? DateTime.now()).toLocal();
     try {
-      return (val as dynamic).toDate() as DateTime;
+      return ((val as dynamic).toDate() as DateTime).toLocal();
     } catch (_) {
       return DateTime.now();
     }
@@ -153,10 +153,10 @@ class CoupleInteraction {
 
   static DateTime? _parseNullableDateTime(dynamic val) {
     if (val == null) return null;
-    if (val is DateTime) return val;
-    if (val is String) return DateTime.tryParse(val);
+    if (val is DateTime) return val.toLocal();
+    if (val is String) return DateTime.tryParse(val)?.toLocal();
     try {
-      return (val as dynamic).toDate() as DateTime;
+      return ((val as dynamic).toDate() as DateTime).toLocal();
     } catch (_) {
       return null;
     }

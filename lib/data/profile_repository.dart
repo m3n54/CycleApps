@@ -6,6 +6,7 @@ import '../domain/couple_care.dart';
 import '../domain/couple_interaction.dart';
 import '../domain/cycle_mascot.dart';
 import '../domain/cycle_profile.dart';
+import '../domain/date_key.dart';
 import 'invite_code.dart';
 
 class JoinException implements Exception {
@@ -56,6 +57,7 @@ class ProfileRepository {
       'profileId': profileId,
       'createdBy': uid,
       'expiresAt': Timestamp.fromDate(expiresAt),
+      'usedBy': null,
     });
     return code;
   }
@@ -63,23 +65,75 @@ class ProfileRepository {
   Future<void> joinWithCode({required String uid, required String rawCode, DateTime? now}) async {
     final code = normalizeInviteCode(rawCode);
     if (code.isEmpty) throw const JoinException('Kode undangan tidak ditemukan.');
-    final invite = await _db.collection('invites').doc(code).get();
+    final inviteRef = _db.collection('invites').doc(code);
+    final invite = await inviteRef.get();
     if (!invite.exists) throw const JoinException('Kode undangan tidak ditemukan.');
 
-    final data = invite.data()!;
-    final expiresAt = (data['expiresAt'] as Timestamp).toDate();
-    if ((now ?? DateTime.now()).isAfter(expiresAt)) {
+    final data = invite.data();
+    if (data == null) throw const JoinException('Kode undangan tidak ditemukan.');
+    if (data['usedBy'] != null) {
+      throw const JoinException('Kode undangan sudah digunakan.');
+    }
+
+    final rawExpiresAt = data['expiresAt'];
+    final rawProfileId = data['profileId'];
+    if (rawExpiresAt is! Timestamp || rawProfileId is! String || rawProfileId.isEmpty) {
+      throw const JoinException('Kode undangan tidak valid.');
+    }
+
+    if ((now ?? DateTime.now()).isAfter(rawExpiresAt.toDate())) {
       throw const JoinException('Kode undangan sudah kedaluwarsa.');
     }
 
-    final profileId = data['profileId'] as String;
+    if (data['createdBy'] == uid) {
+      throw const JoinException('Anda sudah tergabung di profil ini.');
+    }
+
     final batch = _db.batch()
-      ..update(_profile(profileId), {
+      ..update(_profile(rawProfileId), {
         'memberUids': FieldValue.arrayUnion([uid]),
         'joinedWithCode': code, // dibaca Security Rules untuk validasi
       })
-      ..set(_user(uid), {'activeProfileId': profileId}, SetOptions(merge: true));
-    await batch.commit();
+      ..update(inviteRef, {'usedBy': uid})
+      ..set(_user(uid), {'activeProfileId': rawProfileId}, SetOptions(merge: true));
+
+    try {
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw const JoinException(
+          'Gagal bergabung. Pastikan Anda belum tergabung dan kode belum digunakan.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> removeMember({
+    required String profileId,
+    required String memberUid,
+  }) {
+    if (memberUid.trim().isEmpty) {
+      throw ArgumentError.value(memberUid, 'memberUid', 'must not be empty');
+    }
+    return _profile(profileId).update({
+      'memberUids': FieldValue.arrayRemove([memberUid]),
+    });
+  }
+
+  Future<void> leaveProfile({
+    required String uid,
+    required String profileId,
+  }) {
+    if (uid.trim().isEmpty) {
+      throw ArgumentError.value(uid, 'uid', 'must not be empty');
+    }
+    final batch = _db.batch()
+      ..update(_profile(profileId), {
+        'memberUids': FieldValue.arrayRemove([uid]),
+      })
+      ..set(_user(uid), {'activeProfileId': null}, SetOptions(merge: true));
+    return batch.commit();
   }
 
   Future<void> sendSignal({required String profileId, required CoupleSignal? signal}) =>
@@ -121,19 +175,17 @@ class ProfileRepository {
         .doc(profileId)
         .collection('interactions')
         .doc();
-    final timestamp = (now ?? DateTime.now()).toIso8601String();
-    final interactionMap = <String, dynamic>{
-      'senderUid': senderUid,
-      'senderName': senderName,
-      'emoji': emoji,
-      'text': text,
-      'customNote': customNote,
-      'replyEmoji': null,
-      'replyText': null,
-      'repliedAt': null,
-      'createdAt': timestamp,
-      'isRead': false,
-    };
+    final createdAt = (now ?? DateTime.now()).toUtc();
+    final interaction = CoupleInteraction(
+      id: interactionRef.id,
+      senderUid: senderUid,
+      senderName: senderName,
+      emoji: emoji,
+      text: text,
+      customNote: customNote,
+      createdAt: createdAt,
+    );
+    final timestamp = createdAt.toIso8601String();
     final lastInteractionMap = <String, dynamic>{
       'id': interactionRef.id,
       'senderUid': senderUid,
@@ -145,7 +197,7 @@ class ProfileRepository {
     };
 
     final batch = _db.batch()
-      ..set(interactionRef, interactionMap)
+      ..set(interactionRef, interaction.toMap())
       ..update(_profile(profileId), {
         'lastInteraction': lastInteractionMap,
       });
@@ -161,7 +213,7 @@ class ProfileRepository {
     required String replyText,
     DateTime? now,
   }) async {
-    final repliedAtStr = (now ?? DateTime.now()).toIso8601String();
+    final repliedAtStr = (now ?? DateTime.now()).toUtc().toIso8601String();
     final interactionRef = _db
         .collection('profiles')
         .doc(profileId)
@@ -175,15 +227,18 @@ class ProfileRepository {
     });
 
     try {
-      final profileDoc = await _profile(profileId).get();
-      final lastInteraction = profileDoc.data()?['lastInteraction'];
-      if (lastInteraction is Map && lastInteraction['id'] == interactionId) {
-        final updated = Map<String, dynamic>.from(lastInteraction)
-          ..['replyEmoji'] = replyEmoji
-          ..['replyText'] = replyText
-          ..['repliedAt'] = repliedAtStr;
-        await _profile(profileId).update({'lastInteraction': updated});
-      }
+      await _db.runTransaction((tx) async {
+        final profileRef = _profile(profileId);
+        final profileDoc = await tx.get(profileRef);
+        final lastInteraction = profileDoc.data()?['lastInteraction'];
+        if (lastInteraction is Map && lastInteraction['id'] == interactionId) {
+          final updated = Map<String, dynamic>.from(lastInteraction)
+            ..['replyEmoji'] = replyEmoji
+            ..['replyText'] = replyText
+            ..['repliedAt'] = repliedAtStr;
+          tx.update(profileRef, {'lastInteraction': updated});
+        }
+      });
     } catch (_) {
       // Best effort update on cached lastInteraction in profile doc
     }
@@ -200,15 +255,21 @@ class ProfileRepository {
   Future<void> deleteCustomSticker({
     required String profileId,
     required String stickerId,
-  }) async {
-    final doc = await _profile(profileId).get();
-    final list = List<Map<String, dynamic>>.from(
-      (doc.data()?['customStickers'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e)),
-    );
-    list.removeWhere((item) => item['id'] == stickerId);
-    await _profile(profileId).update({'customStickers': list});
+  }) {
+    final profileRef = _profile(profileId);
+    return _db.runTransaction((tx) async {
+      final doc = await tx.get(profileRef);
+      if (!doc.exists) return;
+      final list = List<Map<String, dynamic>>.from(
+        (doc.data()?['customStickers'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
+      );
+      final before = list.length;
+      list.removeWhere((item) => item['id'] == stickerId);
+      if (list.length == before) return;
+      tx.update(profileRef, {'customStickers': list});
+    });
   }
 
   Future<void> updateMascot({
@@ -233,10 +294,7 @@ class ProfileRepository {
       updates['partnerName'] = partnerName.trim();
     }
     if (anniversaryDate != null) {
-      final y = anniversaryDate.year.toString().padLeft(4, '0');
-      final m = anniversaryDate.month.toString().padLeft(2, '0');
-      final d = anniversaryDate.day.toString().padLeft(2, '0');
-      updates['anniversaryDate'] = '$y-$m-$d';
+      updates['anniversaryDate'] = dateKey(anniversaryDate);
     }
     if (updates.isEmpty) return Future.value();
     return _profile(profileId).update(updates);
@@ -259,11 +317,16 @@ class ProfileRepository {
 
     if (unreadFromPartner.isEmpty) return 0;
 
-    final batch = _db.batch();
-    for (final doc in unreadFromPartner) {
-      batch.update(doc.reference, {'isRead': true});
+    const batchLimit = 450;
+    for (var i = 0; i < unreadFromPartner.length; i += batchLimit) {
+      final end = min(i + batchLimit, unreadFromPartner.length);
+      final chunk = unreadFromPartner.sublist(i, end);
+      final batch = _db.batch();
+      for (final doc in chunk) {
+        batch.update(doc.reference, {'isRead': true});
+      }
+      await batch.commit();
     }
-    await batch.commit();
     return unreadFromPartner.length;
   }
 }

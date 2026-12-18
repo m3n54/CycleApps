@@ -11,30 +11,59 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/profiles/$(profileId)).data.memberUids;
     }
 
+    function isOwner(profileId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/profiles/$(profileId)).data.ownerUid == request.auth.uid;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
     match /profiles/{profileId} {
+      function validProfileFields(data) {
+        return (!('name' in data) || (data.name is string && data.name.size() <= 80))
+          && (!('partnerName' in data) || (data.partnerName is string && data.partnerName.size() <= 80))
+          && (!('defaultCycleLength' in data) || (data.defaultCycleLength is int && data.defaultCycleLength >= 15 && data.defaultCycleLength <= 60))
+          && (!('defaultPeriodLength' in data) || (data.defaultPeriodLength is int && data.defaultPeriodLength >= 1 && data.defaultPeriodLength <= 15))
+          && (!('customStickers' in data) || (data.customStickers is list && data.customStickers.size() <= 50))
+          && (!('activeSignal' in data) || data.activeSignal == null || (data.activeSignal is string && data.activeSignal.size() <= 40))
+          && (!('signalReaction' in data) || data.signalReaction == null || (data.signalReaction is string && data.signalReaction.size() <= 40))
+          && (!('selectedMascot' in data) || data.selectedMascot == null || (data.selectedMascot is string && data.selectedMascot.size() <= 40))
+          && (!('anniversaryDate' in data) || data.anniversaryDate == null || (data.anniversaryDate is string && data.anniversaryDate.size() <= 32))
+          && (!('lastInteraction' in data) || data.lastInteraction == null || data.lastInteraction is map);
+      }
+
       function isValidJoin() {
         let code = request.resource.data.joinedWithCode;
         let invite = get(/databases/$(database)/documents/invites/$(code)).data;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'joinedWithCode'])
+        return code is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'joinedWithCode'])
           && request.resource.data.memberUids.removeAll(resource.data.memberUids) == [request.auth.uid]
           && resource.data.memberUids.removeAll(request.resource.data.memberUids).size() == 0
-          && request.resource.data.memberUids.size() <= 5
+          && request.resource.data.memberUids.size() <= 2
           && invite.profileId == profileId
-          && invite.expiresAt > request.time;
+          && invite.expiresAt > request.time
+          && (!('usedBy' in invite) || invite.usedBy == null)
+          && getAfter(/databases/$(database)/documents/invites/$(code)).data.usedBy == request.auth.uid;
       }
 
       allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.memberUids == [request.auth.uid];
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.defaultCycleLength is int
+        && request.resource.data.defaultCycleLength >= 15
+        && request.resource.data.defaultCycleLength <= 60
+        && request.resource.data.defaultPeriodLength is int
+        && request.resource.data.defaultPeriodLength >= 1
+        && request.resource.data.defaultPeriodLength <= 15;
 
       allow update: if signedIn() && (
-        (request.auth.uid in resource.data.memberUids
+        (request.auth.uid == resource.data.ownerUid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name',
             'partnerName',
@@ -47,13 +76,36 @@ service cloud.firestore {
             'lastInteraction',
             'selectedMascot',
             'anniversaryDate'
-          ]))
+          ])
+          && validProfileFields(request.resource.data))
+        || (request.auth.uid in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'partnerName',
+            'signalReaction',
+            'customStickers',
+            'lastInteraction',
+            'anniversaryDate'
+          ])
+          && validProfileFields(request.resource.data))
+        || (request.auth.uid == resource.data.ownerUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && resource.data.ownerUid in request.resource.data.memberUids
+          && request.resource.data.memberUids.removeAll(resource.data.memberUids).size() == 0)
+        || (request.auth.uid != resource.data.ownerUid
+          && request.auth.uid in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && resource.data.memberUids.removeAll(request.resource.data.memberUids) == [request.auth.uid]
+          && request.resource.data.memberUids.removeAll(resource.data.memberUids).size() == 0)
         || isValidJoin()
       );
 
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
       match /days/{date} {
-        allow read, delete: if isMember(profileId);
-        allow create, update: if isMember(profileId)
+        allow read: if isMember(profileId);
+        allow delete: if isOwner(profileId);
+        allow create, update: if isOwner(profileId)
+          && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && request.resource.data.keys().hasOnly([
             'date',
             'flow',
@@ -72,19 +124,76 @@ service cloud.firestore {
           && request.resource.data.note is string
           && request.resource.data.note.size() <= 2000
           && request.resource.data.symptoms is list
-          && request.resource.data.moods is list;
+          && request.resource.data.moods is list
+          && (request.resource.data.flow == null || request.resource.data.flow is string)
+          && (request.resource.data.energy == null || request.resource.data.energy is string)
+          && (request.resource.data.cervicalMucus == null || request.resource.data.cervicalMucus is string)
+          && (request.resource.data.sexualActivity == null || request.resource.data.sexualActivity is string)
+          && (!('selfCareCompleted' in request.resource.data) || request.resource.data.selfCareCompleted is list);
       }
 
       match /interactions/{interactionId} {
-        allow read, write: if isMember(profileId);
+        allow read: if isMember(profileId);
+        allow create: if isMember(profileId)
+          && request.resource.data.keys().hasOnly([
+            'senderUid',
+            'senderName',
+            'emoji',
+            'text',
+            'customNote',
+            'replyEmoji',
+            'replyText',
+            'repliedAt',
+            'createdAt',
+            'isRead'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() <= 80
+          && request.resource.data.emoji is string
+          && request.resource.data.emoji.size() <= 16
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 1000
+          && (!('customNote' in request.resource.data)
+            || request.resource.data.customNote == null
+            || (request.resource.data.customNote is string && request.resource.data.customNote.size() <= 500))
+          && request.resource.data.isRead == false;
+        allow update: if isMember(profileId)
+          && resource.data.senderUid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'replyEmoji',
+            'replyText',
+            'repliedAt',
+            'isRead'
+          ])
+          && (!('replyEmoji' in request.resource.data)
+            || request.resource.data.replyEmoji == null
+            || (request.resource.data.replyEmoji is string && request.resource.data.replyEmoji.size() <= 16))
+          && (!('replyText' in request.resource.data)
+            || request.resource.data.replyText == null
+            || (request.resource.data.replyText is string && request.resource.data.replyText.size() <= 500))
+          && request.resource.data.isRead is bool;
+        allow delete: if isMember(profileId) && resource.data.senderUid == request.auth.uid;
       }
     }
 
     match /invites/{code} {
       allow get: if signedIn();
       allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6,8}$')
+        && request.resource.data.keys().hasOnly(['profileId', 'createdBy', 'expiresAt', 'usedBy'])
+        && request.resource.data.profileId is string
         && request.resource.data.createdBy == request.auth.uid
-        && isMember(request.resource.data.profileId);
+        && 'usedBy' in request.resource.data
+        && request.resource.data.usedBy == null
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+        && isOwner(request.resource.data.profileId);
+      allow update: if signedIn()
+        && (!('usedBy' in resource.data) || resource.data.usedBy == null)
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+        && request.resource.data.usedBy == request.auth.uid;
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
     }
 
