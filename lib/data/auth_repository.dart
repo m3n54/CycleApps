@@ -1,8 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthRepository {
-  AuthRepository(this._auth);
+  AuthRepository(this._auth, {this.onSignOut});
   final FirebaseAuth _auth;
+  final Future<void> Function()? onSignOut;
 
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 
@@ -16,7 +17,16 @@ class AuthRepository {
 
   Future<void> sendPasswordReset(String email) => _auth.sendPasswordResetEmail(email: email.trim());
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    if (onSignOut != null) {
+      try {
+        await onSignOut!();
+      } catch (_) {
+        // Best-effort local cache cleanup
+      }
+    }
+  }
 }
 
 String authErrorMessage(Object error) {
