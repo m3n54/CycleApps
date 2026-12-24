@@ -6,40 +6,44 @@ def create_twin_ribbon_icon(size=1024, is_round=False):
     # Render at 2x resolution for ultra-sharp supersampling anti-aliasing
     scale = 2
     canvas_size = size * scale
-    img = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
-    
+
     # 1. Base Gradient Canvas (Royal Amethyst Violet to Hot Strawberry Rose)
-    # Colors:
-    # C1 (top-left): #6D28D9 (109, 40, 217)
-    # C2 (top-right): #BE185D (190, 24, 93)
-    # C3 (bottom-left): #7C3AED (124, 58, 237)
-    # C4 (bottom-right): #F43F5E (244, 63, 94)
-    # Accent: #FB7185 (251, 113, 133)
-    
-    grad = Image.new("RGBA", (canvas_size, canvas_size))
+    # Vectorized via bytearray + Image.frombytes to avoid millions of putpixel calls
+    buf = bytearray(canvas_size * canvas_size * 4)
+    inv_size = 1.0 / canvas_size
+    cx_flare = canvas_size * 0.3
+    cy_flare = canvas_size * 0.25
+    offset = 0
     for y in range(canvas_size):
-        v = y / canvas_size
+        v = y * inv_size
+        dy = (y - cy_flare) * inv_size
+        dy2 = dy * dy
+        v_term = v * 0.7
         for x in range(canvas_size):
-            u = x / canvas_size
-            
-            # Diagonal gradient with radial flare
-            t = (u * 0.6 + v * 0.7)
-            t = max(0.0, min(1.0, t))
-            
-            # Distance from top-left center
-            dx = (x - canvas_size * 0.3) / canvas_size
-            dy = (y - canvas_size * 0.25) / canvas_size
-            dist = math.sqrt(dx * dx + dy * dy)
-            flare = max(0.0, 1.0 - dist * 1.3) * 0.25
-            
-            r = int((109 * (1 - t) + 244 * t) + flare * 255)
-            g = int((40 * (1 - t) + 63 * t) + flare * 200)
-            b = int((217 * (1 - t) + 94 * t) + flare * 240)
-            
-            r = min(255, max(0, r))
-            g = min(255, max(0, g))
-            b = min(255, max(0, b))
-            grad.putpixel((x, y), (r, g, b, 255))
+            u = x * inv_size
+            t = u * 0.6 + v_term
+            if t < 0.0:
+                t = 0.0
+            elif t > 1.0:
+                t = 1.0
+
+            dx = (x - cx_flare) * inv_size
+            dist = math.sqrt(dx * dx + dy2)
+            flare = (1.0 - dist * 1.3) * 0.25
+            if flare < 0.0:
+                flare = 0.0
+
+            one_m_t = 1.0 - t
+            r = int(109 * one_m_t + 244 * t + flare * 255)
+            g = int(40 * one_m_t + 63 * t + flare * 200)
+            b = int(217 * one_m_t + 94 * t + flare * 240)
+            buf[offset] = 255 if r > 255 else (0 if r < 0 else r)
+            buf[offset + 1] = 255 if g > 255 else (0 if g < 0 else g)
+            buf[offset + 2] = 255 if b > 255 else (0 if b < 0 else b)
+            buf[offset + 3] = 255
+            offset += 4
+
+    grad = Image.frombytes("RGBA", (canvas_size, canvas_size), bytes(buf))
             
     # Mask for Squircle or Round
     mask = Image.new("L", (canvas_size, canvas_size), 0)
@@ -67,9 +71,6 @@ def create_twin_ribbon_icon(size=1024, is_round=False):
         
     # 2. Draw Twin Ribbon Heart & Moon Emblem
     # We will draw smooth, thick flowing ribbons that intertwine
-    emblem = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
-    emblem_draw = ImageDraw.Draw(emblem)
-    
     cx = canvas_size / 2.0
     cy = canvas_size / 2.0 + (10 * scale)
     s = canvas_size * 0.36

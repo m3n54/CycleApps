@@ -6,14 +6,14 @@ import 'features/common/widgets/responsive_bounds.dart';
 import 'state/providers.dart';
 import 'theme/cycle_theme.dart';
 
-class CycleApp extends ConsumerWidget {
-  const CycleApp({super.key});
+class SiklusApp extends ConsumerWidget {
+  const SiklusApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp(
-      title: 'CycleApp',
+      title: 'Siklus',
       debugShowCheckedModeBanner: false,
       theme: CycleTheme.lightTheme,
       darkTheme: CycleTheme.darkTheme,
@@ -26,4 +26,4 @@ class CycleApp extends ConsumerWidget {
   }
 }
 
-typedef SiklusApp = CycleApp;
+typedef CycleApp = SiklusApp;
