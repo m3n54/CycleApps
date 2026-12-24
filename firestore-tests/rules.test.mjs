@@ -7,7 +7,9 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   Timestamp,
+  arrayRemove,
   arrayUnion,
+  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
@@ -37,15 +39,27 @@ beforeEach(async () => {
       defaultCycleLength: 28,
       defaultPeriodLength: 5,
     });
-    await setDoc(doc(db, 'invites/ABC234'), {
+    await setDoc(doc(db, 'invites/ABCD2345'), {
       profileId: 'p1',
       createdBy: 'alice',
       expiresAt: Timestamp.fromMillis(Date.now() + 3_600_000),
+      usedBy: null,
     });
-    await setDoc(doc(db, 'invites/OLD234'), {
+    await setDoc(doc(db, 'invites/OLDC2345'), {
       profileId: 'p1',
       createdBy: 'alice',
       expiresAt: Timestamp.fromMillis(Date.now() - 1_000),
+      usedBy: null,
+    });
+    await setDoc(doc(db, 'invites/USED2345'), {
+      profileId: 'p1',
+      createdBy: 'alice',
+      expiresAt: Timestamp.fromMillis(Date.now() + 3_600_000),
+      usedBy: 'charlie',
+    });
+    await setDoc(doc(db, 'app_config/version'), {
+      versionCode: 5,
+      versionName: '1.0.4',
     });
   });
 });
@@ -59,14 +73,31 @@ const day = (uid, extra = {}) => ({
   energy: null,
   cervicalMucus: 'creamy',
   sexualActivity: 'protected',
+  selfCareCompleted: ['m1'],
   note: '',
   updatedBy: uid,
   updatedAt: serverTimestamp(),
   ...extra,
 });
 
-test('user can only access their own user doc', async () => {
+const interaction = (uid, extra = {}) => ({
+  senderUid: uid,
+  senderName: 'Alice',
+  emoji: '🧸',
+  text: 'Peluk hangat',
+  customNote: null,
+  replyEmoji: null,
+  replyText: null,
+  repliedAt: null,
+  createdAt: Timestamp.now(),
+  isRead: false,
+  ...extra,
+});
+
+test('user can only access their own user doc with valid schema', async () => {
   await assertSucceeds(setDoc(doc(as('alice'), 'users/alice'), { activeProfileId: 'p1' }));
+  await assertFails(setDoc(doc(as('alice'), 'users/alice'), { activeProfileId: 123 }));
+  await assertFails(setDoc(doc(as('alice'), 'users/alice'), { hacked: true }));
   await assertFails(getDoc(doc(as('bob'), 'users/alice')));
 });
 
@@ -75,16 +106,15 @@ test('stranger cannot read profile or days', async () => {
   await assertFails(getDoc(doc(as('bob'), 'profiles/p1/days/2026-10-15')));
 });
 
-test('member can write a valid day', async () => {
-  await assertSucceeds(setDoc(doc(as('alice'), 'profiles/p1/days/2026-10-15'), day('alice')));
-});
-
-test('day must carry the writer uid, matching date and allowed keys', async () => {
+test('member can write a valid day and invalid date/fields are rejected', async () => {
   const db = as('alice');
+  await assertSucceeds(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice')));
+  await assertFails(setDoc(doc(db, 'profiles/p1/days/invalid'), day('alice', { date: 'invalid' })));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('bob')));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-16'), day('alice')));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { hacked: true })));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { note: 'x'.repeat(2001) })));
+  await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { flow: 'unknown' })));
 });
 
 test('stranger cannot write days', async () => {
@@ -109,32 +139,111 @@ test('user can create a profile only as its sole member', async () => {
   }));
 });
 
-test('valid invite lets bob join, then bob can write days', async () => {
-  const db = as('bob');
-  await assertSucceeds(getDoc(doc(db, 'invites/ABC234')));
-  await assertSucceeds(updateDoc(doc(db, 'profiles/p1'), {
+test('valid single-use invite lets bob join (max 2 members) and blocks 3rd member', async () => {
+  const bobDb = as('bob');
+  await assertSucceeds(getDoc(doc(bobDb, 'invites/ABCD2345')));
+  await assertSucceeds(updateDoc(doc(bobDb, 'profiles/p1'), {
     memberUids: arrayUnion('bob'),
-    joinedWithCode: 'ABC234',
+    joinedWithCode: 'ABCD2345',
   }));
-  await assertSucceeds(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('bob')));
+  await assertSucceeds(updateDoc(doc(bobDb, 'invites/ABCD2345'), { usedBy: 'bob' }));
+  await assertSucceeds(setDoc(doc(bobDb, 'profiles/p1/days/2026-10-15'), day('bob')));
+
+  // Third user cannot join using already-used invite or exceed 2-member cap
+  await assertFails(getDoc(doc(as('charlie'), 'invites/ABCD2345')));
+  await assertFails(updateDoc(doc(as('charlie'), 'profiles/p1'), {
+    memberUids: arrayUnion('charlie'),
+    joinedWithCode: 'ABCD2345',
+  }));
 });
 
-test('expired or missing invite cannot be used', async () => {
+test('expired, used, or missing invite cannot be read or used', async () => {
   const db = as('bob');
-  await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob'), joinedWithCode: 'OLD234' }));
-  await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob'), joinedWithCode: 'NOPE22' }));
+  await assertFails(getDoc(doc(db, 'invites/OLDC2345')));
+  await assertFails(getDoc(doc(db, 'invites/USED2345')));
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob'), joinedWithCode: 'OLDC2345' }));
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob'), joinedWithCode: 'USED2345' }));
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob'), joinedWithCode: 'NOPE2345' }));
   await assertFails(updateDoc(doc(db, 'profiles/p1'), { memberUids: arrayUnion('bob') }));
 });
 
-test('invite cannot be used to add someone else', async () => {
+test('invite cannot be used to add someone else or pad duplicate UIDs', async () => {
   await assertFails(updateDoc(doc(as('bob'), 'profiles/p1'), {
     memberUids: arrayUnion('charlie'),
-    joinedWithCode: 'ABC234',
+    joinedWithCode: 'ABCD2345',
+  }));
+  await assertFails(updateDoc(doc(as('bob'), 'profiles/p1'), {
+    memberUids: ['alice', 'alice', 'bob'],
+    joinedWithCode: 'ABCD2345',
   }));
 });
 
-test('only members can create invites for a profile', async () => {
+test('only profile owner can create valid 8+ char invites within 24h TTL', async () => {
   const future = Timestamp.fromMillis(Date.now() + 3_600_000);
-  await assertSucceeds(setDoc(doc(as('alice'), 'invites/NEW234'), { profileId: 'p1', createdBy: 'alice', expiresAt: future }));
-  await assertFails(setDoc(doc(as('bob'), 'invites/BAD234'), { profileId: 'p1', createdBy: 'bob', expiresAt: future }));
+  const farFuture = Timestamp.fromMillis(Date.now() + 48 * 3_600_000);
+  await assertSucceeds(setDoc(doc(as('alice'), 'invites/NEWC2345'), {
+    profileId: 'p1',
+    createdBy: 'alice',
+    expiresAt: future,
+    usedBy: null,
+  }));
+  await assertFails(setDoc(doc(as('alice'), 'invites/SHORT'), {
+    profileId: 'p1',
+    createdBy: 'alice',
+    expiresAt: future,
+    usedBy: null,
+  }));
+  await assertFails(setDoc(doc(as('alice'), 'invites/LONG2345'), {
+    profileId: 'p1',
+    createdBy: 'alice',
+    expiresAt: farFuture,
+    usedBy: null,
+  }));
+  await assertFails(setDoc(doc(as('bob'), 'invites/BADC2345'), {
+    profileId: 'p1',
+    createdBy: 'bob',
+    expiresAt: future,
+    usedBy: null,
+  }));
+});
+
+test('owner can remove partner, partner can leave, and owner can delete profile', async () => {
+  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+    memberUids: arrayUnion('bob'),
+    joinedWithCode: 'ABCD2345',
+  }));
+  await assertFails(deleteDoc(doc(as('bob'), 'profiles/p1')));
+  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+    memberUids: arrayRemove('bob'),
+  }));
+  await assertSucceeds(deleteDoc(doc(as('alice'), 'profiles/p1')));
+});
+
+test('interactions enforce senderUid, recipient-only updates, and schema validation', async () => {
+  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+    memberUids: arrayUnion('bob'),
+    joinedWithCode: 'ABCD2345',
+  }));
+  // Alice creates valid interaction
+  await assertSucceeds(setDoc(doc(as('alice'), 'profiles/p1/interactions/i1'), interaction('alice')));
+  // Alice cannot impersonate bob
+  await assertFails(setDoc(doc(as('alice'), 'profiles/p1/interactions/i2'), interaction('bob')));
+  // Bob (recipient) can mark read & reply
+  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1/interactions/i1'), {
+    isRead: true,
+    replyEmoji: '💖',
+    replyText: 'Makasih',
+    repliedAt: Timestamp.now(),
+  }));
+  // Bob cannot tamper with Alice's text
+  await assertFails(updateDoc(doc(as('bob'), 'profiles/p1/interactions/i1'), {
+    text: 'Hacked',
+  }));
+  // Bob cannot delete Alice's interaction
+  await assertFails(deleteDoc(doc(as('bob'), 'profiles/p1/interactions/i1')));
+});
+
+test('app_config is publicly readable and not writable by clients', async () => {
+  await assertSucceeds(getDoc(doc(as('bob'), 'app_config/version')));
+  await assertFails(setDoc(doc(as('bob'), 'app_config/version'), { versionCode: 99 }));
 });

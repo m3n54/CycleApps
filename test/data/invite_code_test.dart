@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/data/invite_code.dart';
 
 void main() {
-  test('generates 6 chars from the unambiguous alphabet', () {
+  test('generates 8 chars from the unambiguous alphabet', () {
     for (var i = 0; i < 200; i++) {
       final code = generateInviteCode();
-      expect(code.length, 6);
+      expect(code.length, kInviteCodeLength);
       expect(code.split('').every(inviteAlphabet.contains), isTrue, reason: code);
     }
   });
