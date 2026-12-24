@@ -1,31 +1,85 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ALLOWED_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'cycleapps-nata.web.app',
+  'cycleapps-nata.firebaseapp.com',
+]);
+
+const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
+
+function readPubspecVersion() {
+  try {
+    const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const pubspec = readFileSync(join(rootDir, 'pubspec.yaml'), 'utf8');
+    const match = pubspec.match(/^version:\s*([^\s+]+)\+(\d+)/m);
+    if (match) {
+      return {
+        versionName: match[1],
+        versionCode: Number.parseInt(match[2], 10),
+      };
+    }
+  } catch (_) {
+    // Fallback to explicit CLI args
+  }
+  return { versionName: '', versionCode: Number.NaN };
+}
+
+function readNextArg(args, index, flagName) {
+  if (index + 1 >= args.length || args[index + 1].startsWith('--')) {
+    console.error(`Error: Opsi ${flagName} memerlukan nilai.`);
+    process.exit(1);
+  }
+  return args[index + 1];
+}
 
 function parseArgs() {
   const args = process.argv.slice(2);
+  const pubspecDefaults = readPubspecVersion();
   const options = {
-    versionCode: 2,
-    versionName: '1.0.1',
-    releaseNotes: 'Pembaruan aplikasi Siklus dengan fitur Ruang Pasangan & Timeline Cinta.',
+    versionCode: pubspecDefaults.versionCode,
+    versionName: pubspecDefaults.versionName,
+    releaseNotes: 'Pembaruan aplikasi Siklus.',
     downloadUrl: '',
+    sha256: '',
     forceUpdate: false,
   };
 
   for (let i = 0; i < args.length; i++) {
     switch (args[i]) {
-      case '--versionCode':
-        options.versionCode = parseInt(args[++i], 10);
+      case '--versionCode': {
+        const raw = readNextArg(args, i, '--versionCode');
+        i++;
+        if (!/^\d+$/.test(raw)) {
+          console.error(`Error: --versionCode harus bilangan bulat positif, diterima "${raw}".`);
+          process.exit(1);
+        }
+        options.versionCode = Number.parseInt(raw, 10);
         break;
+      }
       case '--versionName':
-        options.versionName = args[++i];
+        options.versionName = readNextArg(args, i, '--versionName').trim();
+        i++;
         break;
       case '--downloadUrl':
-        options.downloadUrl = args[++i];
+        options.downloadUrl = readNextArg(args, i, '--downloadUrl').trim();
+        i++;
+        break;
+      case '--sha256':
+        options.sha256 = readNextArg(args, i, '--sha256').trim().toLowerCase();
+        i++;
         break;
       case '--notes':
       case '--releaseNotes':
-        options.releaseNotes = args[++i];
+        options.releaseNotes = readNextArg(args, i, args[i]).trim();
+        i++;
         break;
       case '--force':
         options.forceUpdate = true;
@@ -37,46 +91,72 @@ Penggunaan:
   node scripts/update_version_config.mjs [options]
 
 Opsi:
-  --versionCode <int>       Nomor versi build Android (cth: 3)
-  --versionName <string>    Label versi aplikasi (cth: 1.0.2)
-  --downloadUrl <url>       URL link langsung ke file .apk
+  --versionCode <int>       Nomor versi build Android (default dari pubspec.yaml)
+  --versionName <string>    Label versi aplikasi (default dari pubspec.yaml)
+  --downloadUrl <url>       URL HTTPS langsung ke file .apk pada host tepercaya (wajib)
+  --sha256 <64-hex>         Checksum SHA-256 file .apk (wajib)
   --notes <string>          Catatan rilis pembaruan
   --force                   Paksa pengguna untuk update
         `);
         process.exit(0);
+      default:
+        console.error(`Error: Opsi tidak dikenal "${args[i]}". Gunakan --help.`);
+        process.exit(1);
     }
   }
 
+  validateOptions(options);
   return options;
+}
+
+function validateOptions(options) {
+  if (!Number.isInteger(options.versionCode) || options.versionCode <= 0) {
+    console.error('Error: --versionCode harus bilangan bulat positif.');
+    process.exit(1);
+  }
+  if (!options.versionName) {
+    console.error('Error: --versionName wajib diisi.');
+    process.exit(1);
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(options.downloadUrl);
+  } catch {
+    console.error('Error: --downloadUrl wajib berupa URL HTTPS yang valid.');
+    process.exit(1);
+  }
+  if (parsedUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsedUrl.hostname.toLowerCase())) {
+    console.error(
+      `Error: --downloadUrl harus HTTPS dan berada pada host tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
+    );
+    process.exit(1);
+  }
+  if (!SHA256_REGEX.test(options.sha256)) {
+    console.error('Error: --sha256 wajib berupa 64 karakter hex SHA-256.');
+    process.exit(1);
+  }
+}
+
+async function resolveAccessToken() {
+  if (process.env.FIREBASE_ACCESS_TOKEN) {
+    return process.env.FIREBASE_ACCESS_TOKEN.trim();
+  }
+
+  const configPath = join(homedir(), '.config', 'configstore', 'firebase-tools.json');
+  const configData = JSON.parse(readFileSync(configPath, 'utf8'));
+  const accessToken = configData.tokens?.access_token;
+  if (!accessToken) {
+    throw new Error(
+      'Token otentikasi tidak ditemukan. Set FIREBASE_ACCESS_TOKEN (disarankan dari service account) atau jalankan `firebase login`.',
+    );
+  }
+  return accessToken;
 }
 
 async function main() {
   const options = parseArgs();
-  const configPath = join(homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const configData = JSON.parse(readFileSync(configPath, 'utf8'));
-
-  let accessToken = configData.tokens?.access_token;
-  const refreshToken = configData.tokens?.refresh_token;
-
-  if (refreshToken) {
-    try {
-      const res = await fetch('https://oauth2.googleapis.com/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho85t8e.apps.googleusercontent.com',
-          refresh_token: refreshToken,
-        }),
-      });
-      const data = await res.json();
-      if (data.access_token) {
-        accessToken = data.access_token;
-      }
-    } catch (_) {
-      // Menggunakan cached token jika refresh offline
-    }
-  }
+  const projectId = process.env.FIREBASE_PROJECT_ID || 'cycleapps-nata';
+  const accessToken = await resolveAccessToken();
 
   const payload = {
     fields: {
@@ -84,12 +164,13 @@ async function main() {
       versionName: { stringValue: options.versionName },
       releaseNotes: { stringValue: options.releaseNotes },
       downloadUrl: { stringValue: options.downloadUrl },
+      sha256: { stringValue: options.sha256 },
       forceUpdate: { booleanValue: options.forceUpdate },
     },
   };
 
   const url =
-    'https://firestore.googleapis.com/v1/projects/cycleapps-nata/databases/(default)/documents/app_config/version';
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/app_config/version`;
   const response = await fetch(url, {
     method: 'PATCH',
     headers: {

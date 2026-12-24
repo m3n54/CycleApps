@@ -1,0 +1,186 @@
+import 'dart:async';
+
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ota_update/ota_update.dart';
+import 'package:shorebird_code_push/shorebird_code_push.dart';
+import 'package:siklus/data/app_updater_service.dart';
+import 'package:siklus/state/update_controller.dart';
+
+const _validSha256 =
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+void main() {
+  group('AppReleaseInfo security validation', () {
+    test('accepts HTTPS allowlisted hosts with valid 64-hex SHA-256', () {
+      const release = AppReleaseInfo(
+        versionCode: 5,
+        versionName: '1.0.4',
+        releaseNotes: 'Fix',
+        downloadUrl: 'https://github.com/menza/siklus/releases/download/v1.0.4/app.apk',
+        sha256: _validSha256,
+      );
+      expect(release.isValidForInstall, isTrue);
+    });
+
+    test('rejects HTTP URLs, untrusted hosts, and missing/invalid SHA-256', () {
+      const httpRelease = AppReleaseInfo(
+        versionCode: 5,
+        versionName: '1.0.4',
+        releaseNotes: 'Fix',
+        downloadUrl: 'http://github.com/menza/siklus/app.apk',
+        sha256: _validSha256,
+      );
+      const untrustedHost = AppReleaseInfo(
+        versionCode: 5,
+        versionName: '1.0.4',
+        releaseNotes: 'Fix',
+        downloadUrl: 'https://evil.example.com/app.apk',
+        sha256: _validSha256,
+      );
+      const missingSha = AppReleaseInfo(
+        versionCode: 5,
+        versionName: '1.0.4',
+        releaseNotes: 'Fix',
+        downloadUrl: 'https://github.com/menza/siklus/app.apk',
+        sha256: '',
+      );
+      expect(httpRelease.isValidForInstall, isFalse);
+      expect(untrustedHost.isValidForInstall, isFalse);
+      expect(missingSha.isValidForInstall, isFalse);
+    });
+  });
+
+  group('CombinedAppUpdaterService', () {
+    test('ignores untrusted Firestore releases and resets stale releaseInfo on next check', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('app_config/version').set({
+        'versionCode': 10,
+        'versionName': '2.0.0',
+        'releaseNotes': 'Trusted',
+        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'sha256': _validSha256,
+        'forceUpdate': true,
+      });
+
+      final service = CombinedAppUpdaterService(
+        firestore: db,
+        currentVersionCode: 4,
+        platformIsAvailableOverride: true,
+      );
+
+      expect(await service.checkForUpdate(), UpdateStatus.outdated);
+      expect(service.latestReleaseInfo?.versionCode, 10);
+      expect(service.latestReleaseInfo?.forceUpdate, isTrue);
+
+      // Subsequent check with untrusted HTTP URL clears stale latestReleaseInfo
+      await db.doc('app_config/version').set({
+        'versionCode': 11,
+        'versionName': '2.1.0',
+        'releaseNotes': 'Untrusted',
+        'downloadUrl': 'http://evil.example.com/app.apk',
+        'sha256': _validSha256,
+      });
+
+      expect(await service.checkForUpdate(), UpdateStatus.upToDate);
+      expect(service.latestReleaseInfo, isNull);
+    });
+
+    test('downloadUpdate passes sha256, reports progress, and cancels subscription', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('app_config/version').set({
+        'versionCode': 10,
+        'versionName': '2.0.0',
+        'releaseNotes': 'Trusted',
+        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'sha256': _validSha256,
+      });
+
+      String? passedSha;
+      var cancelled = false;
+      final controller = StreamController<OtaEvent>(
+        onCancel: () => cancelled = true,
+      );
+
+      final service = CombinedAppUpdaterService(
+        firestore: db,
+        currentVersionCode: 4,
+        platformIsAvailableOverride: true,
+        otaDownloader: (url, {required destinationFilename, required sha256checksum}) {
+          passedSha = sha256checksum;
+          return controller.stream;
+        },
+      );
+
+      expect(await service.checkForUpdate(), UpdateStatus.outdated);
+
+      final progressEvents = <int>[];
+      final future = service.downloadUpdate(onProgress: progressEvents.add);
+      controller.add(OtaEvent(OtaStatus.DOWNLOADING, '45'));
+      controller.add(OtaEvent(OtaStatus.INSTALLING, ''));
+      await future;
+
+      expect(passedSha, _validSha256);
+      expect(progressEvents, [45, 100]);
+      expect(cancelled, isTrue);
+      await controller.close();
+    });
+
+    test('downloadUpdate fails cleanly (no hang) on CANCELED or early stream close', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('app_config/version').set({
+        'versionCode': 10,
+        'versionName': '2.0.0',
+        'releaseNotes': 'Trusted',
+        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'sha256': _validSha256,
+      });
+
+      var cancelled = false;
+      final service = CombinedAppUpdaterService(
+        firestore: db,
+        currentVersionCode: 4,
+        platformIsAvailableOverride: true,
+        otaDownloader: (url, {required destinationFilename, required sha256checksum}) {
+          final c = StreamController<OtaEvent>(onCancel: () => cancelled = true);
+          Future<void>.microtask(() async {
+            await c.close(); // Premature stream close without INSTALLING
+          });
+          return c.stream;
+        },
+      );
+
+      expect(await service.checkForUpdate(), UpdateStatus.outdated);
+      await expectLater(service.downloadUpdate(), throwsException);
+      expect(cancelled, isTrue);
+    });
+
+    test('AppUpdateController prevents dismissing forceUpdate banner', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('app_config/version').set({
+        'versionCode': 10,
+        'versionName': '2.0.0',
+        'releaseNotes': 'Mandatory security update',
+        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'sha256': _validSha256,
+        'forceUpdate': true,
+      });
+
+      final service = CombinedAppUpdaterService(
+        firestore: db,
+        currentVersionCode: 4,
+        platformIsAvailableOverride: true,
+      );
+
+      final controller = AppUpdateController(service);
+      addTearDown(controller.dispose);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(controller.state.phase, AppUpdatePhase.updateAvailable);
+      expect(controller.state.isForceUpdate, isTrue);
+      controller.dismissBanner();
+      expect(controller.state.bannerDismissed, isFalse);
+      expect(controller.state.shouldShowBanner, isTrue);
+    });
+  });
+}

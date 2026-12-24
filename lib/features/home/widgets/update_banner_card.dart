@@ -25,6 +25,8 @@ class UpdateBannerCard extends StatelessWidget {
     final isDownloading = updateState.phase == AppUpdatePhase.downloading;
     final isRestartRequired =
         updateState.phase == AppUpdatePhase.restartRequired;
+    final isForced = updateState.isForceUpdate;
+    final hasApkRelease = updateState.releaseInfo != null;
 
     final String title;
     final String subtitle;
@@ -107,7 +109,7 @@ class UpdateBannerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (!isDownloading)
+              if (!isDownloading && !isForced)
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: 'Sembunyikan',
@@ -146,7 +148,7 @@ class UpdateBannerCard extends StatelessWidget {
                 color: CycleColors.primary,
               ),
             ),
-          ] else ...[
+          ] else if (!isRestartRequired || hasApkRelease) ...[
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,

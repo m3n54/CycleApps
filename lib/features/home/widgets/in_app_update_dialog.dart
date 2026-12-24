@@ -21,24 +21,28 @@ class InAppUpdateDialog extends StatelessWidget {
     required VoidCallback onDownload,
     required VoidCallback onDismiss,
   }) async {
+    final isForced = updateState.isForceUpdate;
     if (updateState.phase != AppUpdatePhase.updateAvailable ||
-        updateState.bannerDismissed) {
+        (updateState.bannerDismissed && !isForced)) {
       return;
     }
 
     await showDialog<void>(
       context: context,
-      barrierDismissible: !updateState.isBusy,
-      builder: (dialogCtx) => InAppUpdateDialog(
-        updateState: updateState,
-        onDownload: () {
-          Navigator.of(dialogCtx).pop();
-          onDownload();
-        },
-        onDismiss: () {
-          Navigator.of(dialogCtx).pop();
-          onDismiss();
-        },
+      barrierDismissible: !isForced && !updateState.isBusy,
+      builder: (dialogCtx) => PopScope(
+        canPop: !isForced,
+        child: InAppUpdateDialog(
+          updateState: updateState,
+          onDownload: () {
+            Navigator.of(dialogCtx).pop();
+            onDownload();
+          },
+          onDismiss: () {
+            Navigator.of(dialogCtx).pop();
+            onDismiss();
+          },
+        ),
       ),
     );
   }
@@ -123,10 +127,11 @@ class InAppUpdateDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: onDismiss,
-          child: const Text('Nanti Saja'),
-        ),
+        if (!updateState.isForceUpdate)
+          TextButton(
+            onPressed: onDismiss,
+            child: const Text('Nanti Saja'),
+          ),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: CycleColors.primary,

@@ -42,8 +42,10 @@ class AppUpdateState {
   bool get isBusy =>
       phase == AppUpdatePhase.checking || phase == AppUpdatePhase.downloading;
 
+  bool get isForceUpdate => releaseInfo?.forceUpdate ?? false;
+
   bool get shouldShowBanner =>
-      !bannerDismissed &&
+      (!bannerDismissed || isForceUpdate) &&
       (phase == AppUpdatePhase.updateAvailable ||
           phase == AppUpdatePhase.downloading ||
           phase == AppUpdatePhase.restartRequired);
@@ -62,9 +64,7 @@ class AppUpdateState {
     String? version,
     bool? isShorebirdAvailable,
     int? currentPatchNumber,
-    bool clearCurrentPatch = false,
     int? nextPatchNumber,
-    bool clearNextPatch = false,
     AppReleaseInfo? releaseInfo,
     bool clearReleaseInfo = false,
     int? downloadProgress,
@@ -75,14 +75,9 @@ class AppUpdateState {
     return AppUpdateState(
       version: version ?? this.version,
       isShorebirdAvailable: isShorebirdAvailable ?? this.isShorebirdAvailable,
-      currentPatchNumber: clearCurrentPatch
-          ? null
-          : (currentPatchNumber ?? this.currentPatchNumber),
-      nextPatchNumber:
-          clearNextPatch ? null : (nextPatchNumber ?? this.nextPatchNumber),
-      releaseInfo: clearReleaseInfo
-          ? null
-          : (releaseInfo ?? this.releaseInfo),
+      currentPatchNumber: currentPatchNumber ?? this.currentPatchNumber,
+      nextPatchNumber: nextPatchNumber ?? this.nextPatchNumber,
+      releaseInfo: clearReleaseInfo ? null : (releaseInfo ?? this.releaseInfo),
       downloadProgress: downloadProgress ?? this.downloadProgress,
       phase: phase ?? this.phase,
       bannerDismissed: bannerDismissed ?? this.bannerDismissed,
@@ -129,6 +124,8 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   }
 
   Future<AppUpdateState> checkForUpdates({bool manual = true}) async {
+    if (state.isBusy) return state;
+
     final available = _service.isAvailable;
     if (!available) {
       if (!mounted) return state;
@@ -160,8 +157,11 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
             currentPatchNumber: currentPatch,
             nextPatchNumber: nextPatch,
             releaseInfo: releaseInfo,
+            clearReleaseInfo: releaseInfo == null,
             phase: AppUpdatePhase.updateAvailable,
-            bannerDismissed: manual ? false : state.bannerDismissed,
+            bannerDismissed: (manual || (releaseInfo?.forceUpdate ?? false))
+                ? false
+                : state.bannerDismissed,
             statusMessage: releaseInfo != null
                 ? 'Versi ${releaseInfo.versionName} siap diunduh! 🌸'
                 : 'Ada pembaruan fitur Siklus baru yang siap diunduh!',
@@ -171,10 +171,13 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
             currentPatchNumber: currentPatch,
             nextPatchNumber: nextPatch,
             releaseInfo: releaseInfo,
+            clearReleaseInfo: releaseInfo == null,
             phase: AppUpdatePhase.restartRequired,
-            bannerDismissed: manual ? false : state.bannerDismissed,
+            bannerDismissed: (manual || (releaseInfo?.forceUpdate ?? false))
+                ? false
+                : state.bannerDismissed,
             statusMessage:
-                'Pembaruan siap! Buka instalasi untuk memperbarui.',
+                'Pembaruan siap! Tutup dan buka kembali aplikasi untuk menerapkan.',
           );
         case UpdateStatus.upToDate:
           state = state.copyWith(
@@ -182,27 +185,30 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
             nextPatchNumber: nextPatch,
             clearReleaseInfo: true,
             phase: AppUpdatePhase.upToDate,
-            statusMessage: 'Aplikasi Siklus sudah menggunakan versi terbaru (v${state.version}).',
+            statusMessage:
+                'Aplikasi Siklus sudah menggunakan versi terbaru (v${state.version}).',
           );
         case UpdateStatus.unavailable:
           state = state.copyWith(
             currentPatchNumber: currentPatch,
             phase: AppUpdatePhase.unavailable,
-            statusMessage: 'Layanan pembaruan belum tersedia pada perangkat ini.',
+            statusMessage:
+                'Layanan pembaruan belum tersedia pada perangkat ini.',
           );
       }
     } catch (_) {
       if (!mounted) return state;
       state = state.copyWith(
         phase: AppUpdatePhase.error,
-        statusMessage: 'Gagal memeriksa pembaruan. Pastikan koneksi internet stabil.',
+        statusMessage:
+            'Gagal memeriksa pembaruan. Pastikan koneksi internet stabil.',
       );
     }
     return state;
   }
 
   Future<AppUpdateState> downloadAndApplyPatch() async {
-    if (!_service.isAvailable) return state;
+    if (state.isBusy || !_service.isAvailable) return state;
     if (!mounted) return state;
 
     state = state.copyWith(
@@ -228,21 +234,23 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
         nextPatchNumber: nextPatch,
         downloadProgress: 100,
         phase: AppUpdatePhase.restartRequired,
-        statusMessage:
-            'Pembaruan selesai diunduh! Pemasangan sedang dibuka...',
+        statusMessage: state.releaseInfo != null
+            ? 'Pembaruan selesai diunduh! Pemasangan sedang dibuka...'
+            : 'Pembaruan siap! Tutup dan buka kembali aplikasi untuk menerapkan.',
       );
     } catch (_) {
       if (!mounted) return state;
       state = state.copyWith(
         phase: AppUpdatePhase.error,
-        statusMessage: 'Gagal mengunduh pembaruan. Coba lagi beberapa saat lagi.',
+        statusMessage:
+            'Gagal mengunduh pembaruan. Coba lagi beberapa saat lagi.',
       );
     }
     return state;
   }
 
   void dismissBanner() {
-    if (!mounted) return;
+    if (!mounted || state.isForceUpdate) return;
     state = state.copyWith(bannerDismissed: true);
   }
 }

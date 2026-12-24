@@ -5,9 +5,35 @@ import 'package:flutter/foundation.dart';
 import 'package:ota_update/ota_update.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
-/// Versi aplikasi saat ini (sesuai `pubspec.yaml`).
-const String kAppVersion = '1.0.3';
-const int kAppVersionCode = 4;
+/// Versi aplikasi saat ini (dapat di-override saat build via `--dart-define`).
+const String kAppVersion = String.fromEnvironment(
+  'APP_VERSION',
+  defaultValue: '1.0.3',
+);
+const int kAppVersionCode = int.fromEnvironment(
+  'APP_VERSION_CODE',
+  defaultValue: 4,
+);
+
+/// Host yang diizinkan untuk distribusi APK in-app OTA.
+const Set<String> kAllowedOtaHosts = {
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'firebasestorage.googleapis.com',
+  'storage.googleapis.com',
+  'cycleapps-nata.web.app',
+  'cycleapps-nata.firebaseapp.com',
+};
+
+final RegExp _kSha256HexPattern = RegExp(r'^[a-fA-F0-9]{64}$');
+
+/// Fungsi abstraksi unduhan OTA agar `CombinedAppUpdaterService` dapat diuji unit.
+typedef OtaDownloadStreamFactory = Stream<OtaEvent> Function(
+  String url, {
+  required String destinationFilename,
+  required String sha256checksum,
+});
 
 /// Informasi rilis aplikasi terbaru dari remote (Firestore / GitHub).
 class AppReleaseInfo {
@@ -16,6 +42,7 @@ class AppReleaseInfo {
     required this.versionName,
     required this.releaseNotes,
     required this.downloadUrl,
+    this.sha256 = '',
     this.forceUpdate = false,
   });
 
@@ -23,28 +50,39 @@ class AppReleaseInfo {
   final String versionName;
   final String releaseNotes;
   final String downloadUrl;
+  final String sha256;
   final bool forceUpdate;
+
+  bool get hasTrustedDownloadUrl => isTrustedOtaUrl(downloadUrl);
+
+  bool get hasValidSha256 => _kSha256HexPattern.hasMatch(sha256.trim());
+
+  bool get isValidForInstall => hasTrustedDownloadUrl && hasValidSha256;
+
+  static bool isTrustedOtaUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return false;
+    }
+    return kAllowedOtaHosts.contains(uri.host.toLowerCase());
+  }
 
   factory AppReleaseInfo.fromMap(Map<String, dynamic> map) {
     return AppReleaseInfo(
       versionCode: (map['versionCode'] as num?)?.toInt() ?? 1,
       versionName: (map['versionName'] as String?) ?? '1.0.0',
-      releaseNotes: (map['releaseNotes'] as String?) ?? 'Pembaruan aplikasi Siklus.',
-      downloadUrl: (map['downloadUrl'] as String?) ?? '',
+      releaseNotes:
+          (map['releaseNotes'] as String?) ?? 'Pembaruan aplikasi Siklus.',
+      downloadUrl: (map['downloadUrl'] as String?)?.trim() ?? '',
+      sha256: (map['sha256'] as String?)?.trim() ?? '',
       forceUpdate: (map['forceUpdate'] as bool?) ?? false,
     );
   }
-
-  Map<String, dynamic> toMap() => {
-        'versionCode': versionCode,
-        'versionName': versionName,
-        'releaseNotes': releaseNotes,
-        'downloadUrl': downloadUrl,
-        'forceUpdate': forceUpdate,
-      };
 }
 
-/// Abstraksi layanan OTA Update (In-App Direct APK & Shorebird Code Push)
+/// Abstraksi layanan OTA Update (In-App Direct APK & Shorebird Code Push).
 abstract class AppUpdaterService {
   /// Apakah engine OTA aktif pada build saat ini.
   bool get isAvailable;
@@ -65,14 +103,33 @@ abstract class AppUpdaterService {
   Future<void> downloadUpdate({void Function(int progress)? onProgress});
 }
 
+Stream<OtaEvent> _defaultOtaDownloader(
+  String url, {
+  required String destinationFilename,
+  required String sha256checksum,
+}) {
+  return OtaUpdate().execute(
+    url,
+    destinationFilename: destinationFilename,
+    sha256checksum: sha256checksum,
+  );
+}
+
 class CombinedAppUpdaterService implements AppUpdaterService {
   CombinedAppUpdaterService({
     this.firestore,
     ShorebirdUpdater? updater,
-  })  : _updater = updater ?? ShorebirdUpdater();
+    OtaDownloadStreamFactory? otaDownloader,
+    this.currentVersionCode = kAppVersionCode,
+    this.platformIsAvailableOverride,
+  })  : _updater = updater ?? ShorebirdUpdater(),
+        _otaDownloader = otaDownloader ?? _defaultOtaDownloader;
 
   final FirebaseFirestore? firestore;
   final ShorebirdUpdater _updater;
+  final OtaDownloadStreamFactory _otaDownloader;
+  final int currentVersionCode;
+  final bool? platformIsAvailableOverride;
   AppReleaseInfo? _latestReleaseInfo;
 
   @override
@@ -80,6 +137,9 @@ class CombinedAppUpdaterService implements AppUpdaterService {
 
   @override
   bool get isAvailable {
+    if (platformIsAvailableOverride != null) {
+      return platformIsAvailableOverride!;
+    }
     if (kIsWeb) return false;
     if (defaultTargetPlatform == TargetPlatform.android) return true;
     try {
@@ -113,25 +173,26 @@ class CombinedAppUpdaterService implements AppUpdaterService {
 
   @override
   Future<UpdateStatus> checkForUpdate() async {
+    _latestReleaseInfo = null;
     if (!isAvailable) return UpdateStatus.unavailable;
 
-    // 1. Cek Firestore remote version config (Pilihan 1 In-App Auto-Downloader)
+    // 1. Cek Firestore remote version config (In-App Direct APK Downloader)
     try {
-      FirebaseFirestore? db = firestore;
-      if (db == null) {
-        try {
-          db = FirebaseFirestore.instance;
-        } catch (_) {
-          db = null;
-        }
-      }
+      final db = firestore;
       if (db != null) {
         final doc = await db.collection('app_config').doc('version').get();
         if (doc.exists && doc.data() != null) {
           final release = AppReleaseInfo.fromMap(doc.data()!);
-          if (release.versionCode > kAppVersionCode && release.downloadUrl.isNotEmpty) {
+          if (release.versionCode > currentVersionCode &&
+              release.isValidForInstall) {
             _latestReleaseInfo = release;
             return UpdateStatus.outdated;
+          } else if (release.versionCode > currentVersionCode &&
+              release.downloadUrl.isNotEmpty) {
+            debugPrint(
+              'Mengabaikan rilis OTA tidak valid: URL harus HTTPS pada host tepercaya '
+              'dan menyertakan checksum SHA-256 64-hex.',
+            );
           }
         }
       }
@@ -144,7 +205,9 @@ class CombinedAppUpdaterService implements AppUpdaterService {
       if (_updater.isAvailable) {
         return await _updater.checkForUpdate();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Shorebird update check error: $e');
+    }
 
     return UpdateStatus.upToDate;
   }
@@ -153,51 +216,67 @@ class CombinedAppUpdaterService implements AppUpdaterService {
   Future<void> downloadUpdate({void Function(int progress)? onProgress}) async {
     if (!isAvailable) return;
 
-    // Jika ada rilis APK langsung via Firestore
-    if (_latestReleaseInfo != null && _latestReleaseInfo!.downloadUrl.isNotEmpty) {
+    final release = _latestReleaseInfo;
+    if (release != null) {
+      if (!release.isValidForInstall) {
+        throw StateError(
+          'Rilis pembaruan tidak memenuhi syarat keamanan (HTTPS host tepercaya & SHA-256).',
+        );
+      }
+
       final completer = Completer<void>();
+      StreamSubscription<OtaEvent>? subscription;
       try {
-        OtaUpdate()
-            .execute(
-              _latestReleaseInfo!.downloadUrl,
-              destinationFilename: 'siklus-release.apk',
-            )
-            .listen(
-              (OtaEvent event) {
-                if (event.status == OtaStatus.DOWNLOADING) {
-                  final progress = int.tryParse(event.value ?? '0') ?? 0;
-                  onProgress?.call(progress);
-                } else if (event.status == OtaStatus.INSTALLING) {
-                  onProgress?.call(100);
-                  if (!completer.isCompleted) completer.complete();
-                } else if (event.status == OtaStatus.ALREADY_RUNNING_ERROR ||
-                    event.status == OtaStatus.PERMISSION_NOT_GRANTED_ERROR ||
-                    event.status == OtaStatus.INTERNAL_ERROR ||
-                    event.status == OtaStatus.DOWNLOAD_ERROR) {
-                  if (!completer.isCompleted) {
-                    completer.completeError(
-                      Exception('Gagal mengunduh pembaruan (${event.status}): ${event.value}'),
-                    );
-                  }
+        subscription = _otaDownloader(
+          release.downloadUrl,
+          destinationFilename: 'siklus-release.apk',
+          sha256checksum: release.sha256.trim(),
+        ).listen(
+          (OtaEvent event) {
+            switch (event.status) {
+              case OtaStatus.DOWNLOADING:
+                final progress = (int.tryParse(event.value ?? '0') ?? 0)
+                    .clamp(0, 100);
+                onProgress?.call(progress);
+              case OtaStatus.INSTALLING:
+              case OtaStatus.INSTALLATION_DONE:
+                onProgress?.call(100);
+                if (!completer.isCompleted) completer.complete();
+              default:
+                if (!completer.isCompleted) {
+                  completer.completeError(
+                    Exception(
+                      'Gagal mengunduh pembaruan (${event.status}): ${event.value}',
+                    ),
+                  );
                 }
-              },
-              onError: (Object err) {
-                if (!completer.isCompleted) completer.completeError(err);
-              },
-            );
+            }
+          },
+          onError: (Object err, StackTrace st) {
+            if (!completer.isCompleted) completer.completeError(err, st);
+          },
+          onDone: () {
+            if (!completer.isCompleted) {
+              completer.completeError(
+                Exception('Stream unduhan pembaruan berakhir sebelum selesai.'),
+              );
+            }
+          },
+          cancelOnError: true,
+        );
         await completer.future;
       } catch (e) {
         debugPrint('In-app OTA download error: $e');
         rethrow;
+      } finally {
+        await subscription?.cancel();
       }
       return;
     }
 
-    // Fallback Shorebird updater
-    try {
-      if (_updater.isAvailable) {
-        await _updater.update();
-      }
-    } catch (_) {}
+    // Fallback Shorebird updater — biarkan error diteruskan ke controller
+    if (_updater.isAvailable) {
+      await _updater.update();
+    }
   }
 }
