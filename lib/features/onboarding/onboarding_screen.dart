@@ -79,7 +79,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 const Center(child: CycleLogo(size: 48)),
                 const SizedBox(height: 8),
                 Text(
-                  'Selamat Datang di CycleApp',
+                  'Selamat Datang di Siklus',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -318,6 +318,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  key: const Key('onboardingSignOutBtn'),
+                  onPressed: _busy
+                      ? null
+                      : () => ref.read(authRepositoryProvider).signOut(),
+                  icon: Icon(
+                    Icons.logout_rounded,
+                    size: 18,
+                    color: theme.colorScheme.error,
+                  ),
+                  label: Text(
+                    'Keluar dari akun',
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

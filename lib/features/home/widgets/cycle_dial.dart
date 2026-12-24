@@ -18,18 +18,7 @@ class CycleDial extends StatelessWidget {
   final DateTime today;
   final double size;
 
-  static Color colorForPhase(CyclePhase phase) {
-    switch (phase) {
-      case CyclePhase.menstrual:
-        return CycleColors.phaseMenstrual;
-      case CyclePhase.follicular:
-        return CycleColors.phaseFollicular;
-      case CyclePhase.ovulation:
-        return CycleColors.phaseOvulation;
-      case CyclePhase.luteal:
-        return CycleColors.phaseLuteal;
-    }
-  }
+  static Color colorForPhase(CyclePhase phase) => CycleColors.forPhase(phase);
 
   static IconData iconForPhase(CyclePhase phase) {
     switch (phase) {
@@ -69,10 +58,13 @@ class CycleDial extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cycleDay = prediction.cycleDayNumber(today);
-    final phase = prediction.currentPhase(today);
-    final phaseColor = colorForPhase(phase);
-    final phaseIcon = iconForPhase(phase);
-    final phaseLabel = labelForPhase(phase);
+    final knownPhase = prediction.currentPhaseOrNull(today);
+    final phaseColor =
+        knownPhase != null ? colorForPhase(knownPhase) : CycleColors.primary;
+    final phaseIcon =
+        knownPhase != null ? iconForPhase(knownPhase) : Icons.spa_outlined;
+    final phaseLabel =
+        knownPhase != null ? labelForPhase(knownPhase) : 'Siap Dicatat';
     final daysUntil = prediction.daysUntilNext(today);
 
     final progress = (cycleDay == null || prediction.avgCycleLength <= 0)
@@ -94,14 +86,16 @@ class CycleDial extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            CustomPaint(
-              size: Size(size, size),
-              painter: _CycleDialPainter(
-                progress: progress,
-                phaseColor: phaseColor,
-                trackColor: trackColor,
-                borderColor: borderColor,
-                surfaceColor: isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight,
+            RepaintBoundary(
+              child: CustomPaint(
+                size: Size(size, size),
+                painter: _CycleDialPainter(
+                  progress: progress,
+                  phaseColor: phaseColor,
+                  trackColor: trackColor,
+                  borderColor: borderColor,
+                  surfaceColor: isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight,
+                ),
               ),
             ),
             Padding(

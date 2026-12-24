@@ -66,18 +66,21 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
         : (widget.profile.name.trim().isNotEmpty
             ? widget.profile.name.trim()
             : 'Pasangan');
-    final partnerInitial =
-        (partnerDisplayName.isNotEmpty ? partnerDisplayName[0] : 'P').toUpperCase();
+    final partnerInitial = partnerDisplayName.isNotEmpty
+        ? partnerDisplayName.characters.first.toUpperCase()
+        : 'P';
 
     final myDisplayName = isOwner
         ? (widget.profile.name.trim().isNotEmpty ? widget.profile.name : 'Kamu')
         : (widget.profile.partnerName.trim().isNotEmpty
             ? widget.profile.partnerName
             : 'Kamu');
-    final myInitial = switch (user?.displayName) {
-      final name? when name.isNotEmpty => name[0].toUpperCase(),
-      _ when isOwner && widget.profile.name.isNotEmpty => widget.profile.name[0].toUpperCase(),
-      _ when !isOwner && widget.profile.partnerName.isNotEmpty => widget.profile.partnerName[0].toUpperCase(),
+    final myInitial = switch (user?.displayName?.trim()) {
+      final name? when name.isNotEmpty => name.characters.first.toUpperCase(),
+      _ when isOwner && widget.profile.name.trim().isNotEmpty =>
+        widget.profile.name.trim().characters.first.toUpperCase(),
+      _ when !isOwner && widget.profile.partnerName.trim().isNotEmpty =>
+        widget.profile.partnerName.trim().characters.first.toUpperCase(),
       _ => isOwner ? 'K' : 'A',
     };
 
@@ -119,7 +122,6 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                 label: myDisplayName,
                 initial: myInitial,
                 color: CycleColors.primary,
-                isLeft: true,
               ),
 
               // Animated connector
@@ -139,18 +141,20 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                         ),
                       ),
                     ),
-                    ScaleTransition(
-                      scale: _scaleAnimation,
-                      child: Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: CycleColors.primary.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: CycleColors.primary,
-                          size: 18,
+                    RepaintBoundary(
+                      child: ScaleTransition(
+                        scale: _scaleAnimation,
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: CycleColors.primary.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.favorite_rounded,
+                            color: CycleColors.primary,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),
@@ -175,7 +179,6 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                 label: partnerDisplayName,
                 initial: partnerInitial,
                 color: CycleColors.secondary,
-                isLeft: false,
               ),
             ],
           ),
@@ -282,7 +285,6 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
     required String label,
     required String initial,
     required Color color,
-    required bool isLeft,
   }) {
     return Column(
       children: [

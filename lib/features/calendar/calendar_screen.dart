@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../domain/date_formatters.dart';
 import '../../domain/date_key.dart';
-import '../../domain/day_entry.dart';
 import '../../domain/labels.dart';
 import '../../state/providers.dart';
 import '../../theme/cycle_theme.dart';
@@ -30,21 +29,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  String _formatDate(DateTime date) {
-    try {
-      return DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(date);
-    } catch (_) {
-      return DateFormat('yyyy-MM-dd').format(date);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final today = ref.watch(todayProvider);
-    final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
-    final byDate = {for (final e in entries) e.date: e};
+    final byDate = ref.watch(dayEntriesByDateProvider);
     final prediction = ref.watch(predictionProvider);
     final focused = _focused ?? today;
     final selectedDay = _selected ?? today;
@@ -162,7 +152,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          _formatDate(selectedDay),
+                          formatFullIndonesianDate(selectedDay),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -219,6 +209,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         for (final m in selectedEntry.moods)
                           Chip(
                             label: Text(moodLabels[m] ?? m.name),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        if (selectedEntry.selfCareCompleted.isNotEmpty)
+                          Chip(
+                            avatar: const Icon(Icons.task_alt_rounded, size: 16),
+                            label: Text(
+                              'Self-care: ${selectedEntry.selfCareCompleted.length} misi',
+                            ),
                             visualDensity: VisualDensity.compact,
                           ),
                       ],

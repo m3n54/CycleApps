@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../domain/cycle_predictor.dart';
+import '../../../domain/date_formatters.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
 
@@ -13,14 +13,6 @@ class CycleStatsCard extends ConsumerWidget {
   });
 
   final CyclePrediction? prediction;
-
-  String _formatShortDate(DateTime date) {
-    try {
-      return DateFormat('d MMM yyyy', 'id_ID').format(date);
-    } catch (_) {
-      return DateFormat('d MMM yyyy').format(date);
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -126,7 +118,7 @@ class CycleStatsCard extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _PeriodHistoryRow(
                       dateRange:
-                          '${_formatShortDate(period.start)} – ${_formatShortDate(period.end)}',
+                          '${formatShortIndonesianDate(period.start)} – ${formatShortIndonesianDate(period.end)}',
                       lengthDays: period.length,
                       targetLength: resolvedPrediction.avgPeriodLength,
                     ),

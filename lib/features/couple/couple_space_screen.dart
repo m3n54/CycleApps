@@ -1,236 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/app_error.dart';
+import '../../domain/couple_care.dart';
+import '../../domain/couple_interaction.dart';
 import '../../domain/cycle_profile.dart';
 import '../../state/providers.dart';
 import '../../theme/cycle_theme.dart';
 import 'widgets/care_sticker_tray.dart';
+import 'widgets/couple_invite_dialogs.dart';
 import 'widgets/love_header_badge.dart';
 import 'widgets/love_timeline_card.dart';
 
-class CoupleSpaceScreen extends ConsumerWidget {
-  const CoupleSpaceScreen({super.key});
+class CoupleSpaceScreen extends ConsumerStatefulWidget {
+  const CoupleSpaceScreen({
+    super.key,
+    this.isVisible = true,
+  });
 
-  Future<void> _createInviteCode(
-    BuildContext context,
-    WidgetRef ref,
-    CycleProfile profile,
-  ) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return;
+  /// Mengontrol apakah layar sedang aktif terlihat (mencegah auto-read dari tab tersembunyi `IndexedStack`).
+  final bool isVisible;
 
-    try {
-      final code = await ref
-          .read(profileRepositoryProvider)
-          .createInvite(uid: user.uid, profileId: profile.id);
+  @override
+  ConsumerState<CoupleSpaceScreen> createState() => _CoupleSpaceScreenState();
+}
 
-      if (!context.mounted) return;
+class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
+  bool _isMarkingRead = false;
+  final Set<String> _markedIds = <String>{};
 
-      await showDialog<void>(
-        context: context,
-        builder: (dialogCtx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Text('💌', style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
-              Text(
-                'Kode Undangan',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: CycleColors.primary.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: SelectableText(
-                  code,
-                  style: Theme.of(dialogCtx).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 3,
-                        color: CycleColors.primary,
-                      ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Bagikan kode 6 karakter ini kepada pasanganmu. Berlaku selama 24 jam.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: code));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Kode undangan berhasil disalin!')),
-                );
-                Navigator.of(dialogCtx).pop();
-              },
-              child: const Text('Salin'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              child: const Text('Tutup'),
-            ),
-          ],
-        ),
+  void _scheduleMarkUnread({
+    required String profileId,
+    required List<String> unreadIds,
+  }) {
+    if (!widget.isVisible || _isMarkingRead) return;
+    final pendingIds =
+        unreadIds.where((id) => !_markedIds.contains(id)).toList();
+    if (pendingIds.isEmpty) return;
+
+    _isMarkingRead = true;
+    _markedIds.addAll(pendingIds);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _isMarkingRead = false;
+        return;
+      }
+      unawaited(
+        ref
+            .read(profileRepositoryProvider)
+            .markInteractionsAsReadByIds(
+              profileId: profileId,
+              interactionIds: pendingIds,
+            )
+            .catchError((Object e) {
+          _markedIds.removeAll(pendingIds);
+          debugPrint('Gagal menandai pesan pasangan terbaca: $e');
+          return 0;
+        }).whenComplete(() {
+          _isMarkingRead = false;
+        }),
       );
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal membuat undangan. Pastikan terhubung ke internet.'),
-        ),
-      );
-    }
-  }
-
-  Future<void> _joinWithCode(BuildContext context, WidgetRef ref) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return;
-
-    final textController = TextEditingController();
-    var isSubmitting = false;
-    String? errorText;
-
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: const Row(
-                children: [
-                  Icon(Icons.link_rounded, color: CycleColors.primary),
-                  SizedBox(width: 8),
-                  Text(
-                    'Gabung dengan Kode',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Masukkan 6 digit kode undangan dari pasanganmu untuk menghubungkan ruang cinta kalian.',
-                    style: TextStyle(fontSize: 13, height: 1.4),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const Key('joinCodeInputCouple'),
-                    controller: textController,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.characters,
-                    textAlign: TextAlign.center,
-                    maxLength: 6,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 6,
-                      color: CycleColors.primary,
-                    ),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: 'KODE',
-                      hintStyle: TextStyle(
-                        letterSpacing: 4,
-                        color: Colors.grey.withValues(alpha: 0.5),
-                      ),
-                      errorText: errorText,
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onChanged: (_) {
-                      if (errorText != null) {
-                        setDialogState(() => errorText = null);
-                      }
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSubmitting ? null : () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Batal'),
-                ),
-                FilledButton(
-                  onPressed: isSubmitting
-                      ? null
-                      : () async {
-                          final code = textController.text.trim().toUpperCase();
-                          if (code.isEmpty) {
-                            setDialogState(() => errorText = 'Masukkan kode undangan');
-                            return;
-                          }
-                          setDialogState(() {
-                            isSubmitting = true;
-                            errorText = null;
-                          });
-                          try {
-                            await ref
-                                .read(profileRepositoryProvider)
-                                .joinWithCode(uid: user.uid, rawCode: code);
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Berhasil terhubung dengan pasangan! 💑'),
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            setDialogState(() {
-                              isSubmitting = false;
-                              errorText = e.toString().replaceFirst('Exception: ', '');
-                            });
-                          }
-                        },
-                  child: isSubmitting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Gabung'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    } finally {
-      textController.dispose();
-    }
+    });
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final profileAsync = ref.watch(activeProfileProvider);
 
     return Scaffold(
@@ -244,21 +80,28 @@ class CoupleSpaceScreen extends ConsumerWidget {
             return const Center(child: Text('Profil tidak ditemukan.'));
           }
 
-          if (profile.memberUids.length < 2) {
-            return _buildUnlinkedView(context, ref, profile);
+          if (!profile.hasPartner) {
+            return _buildUnlinkedView(context, profile);
           }
 
-          return _buildConnectedView(context, ref, profile);
+          return _buildConnectedView(context, profile);
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Terjadi kesalahan: $err')),
+        error: (err, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              appErrorMessage(err),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildUnlinkedView(
     BuildContext context,
-    WidgetRef ref,
     CycleProfile profile,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -311,7 +154,11 @@ class CoupleSpaceScreen extends ConsumerWidget {
               const SizedBox(height: 28),
               FilledButton.icon(
                 key: const Key('createInviteBtn'),
-                onPressed: () => _createInviteCode(context, ref, profile),
+                onPressed: () => showCreateInviteCodeDialog(
+                  context: context,
+                  ref: ref,
+                  profileId: profile.id,
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: CycleColors.primary,
                   minimumSize: const Size.fromHeight(50),
@@ -328,7 +175,10 @@ class CoupleSpaceScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: const Key('joinCodeBtn'),
-                onPressed: () => _joinWithCode(context, ref),
+                onPressed: () => showJoinWithCodeDialog(
+                  context: context,
+                  inputKey: const Key('joinCodeInputCouple'),
+                ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
                   side: const BorderSide(color: CycleColors.primary, width: 1.5),
@@ -336,7 +186,11 @@ class CoupleSpaceScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                icon: const Icon(Icons.link_rounded, color: CycleColors.primary, size: 20),
+                icon: const Icon(
+                  Icons.link_rounded,
+                  color: CycleColors.primary,
+                  size: 20,
+                ),
                 label: const Text(
                   'Gabung dengan Kode',
                   style: TextStyle(
@@ -355,96 +209,118 @@ class CoupleSpaceScreen extends ConsumerWidget {
 
   Widget _buildConnectedView(
     BuildContext context,
-    WidgetRef ref,
     CycleProfile profile,
   ) {
-    final interactionsAsync = ref.watch(coupleInteractionsProvider);
-    final interactions = interactionsAsync.valueOrNull ?? const [];
-    final user = ref.watch(authStateProvider).valueOrNull ?? ref.watch(firebaseAuthProvider).currentUser;
+    final interactions =
+        ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
+    final user = ref.watch(authStateProvider).valueOrNull ??
+        ref.read(authRepositoryProvider).currentUser;
 
-    final hasUnreadIncoming = user != null &&
-        interactions.any((i) => !i.isRead && i.senderUid != user.uid);
-    if (hasUnreadIncoming) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(profileRepositoryProvider).markInteractionsAsRead(
-              profileId: profile.id,
-              readerUid: user.uid,
-            );
-      });
+    if (widget.isVisible && user != null) {
+      final unreadIds = interactions
+          .where((i) => !i.isRead && i.senderUid != user.uid)
+          .map((i) => i.id)
+          .toList();
+      if (unreadIds.isNotEmpty) {
+        _scheduleMarkUnread(profileId: profile.id, unreadIds: unreadIds);
+      }
     }
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      children: [
-        // Top Header
-        LoveHeaderBadge(profile: profile),
-        const SizedBox(height: 14),
+    final customReplyStickers =
+        profile.customStickers.where((s) => s.isReply).toList();
+    final allReplyStickers = [
+      ...CoupleCareCatalog.defaultReplyStickers,
+      ...customReplyStickers,
+    ];
 
-        // Sticker Tray
-        CareStickerTray(profile: profile),
-        const SizedBox(height: 20),
-
-        // Timeline Title
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Timeline Perhatian & Cinta 💌',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (interactions.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Text(
-                '${interactions.length} pesan',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.withValues(alpha: 0.8),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // Timeline items
-        if (interactions.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
-            alignment: Alignment.center,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          sliver: SliverToBoxAdapter(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('💌', style: TextStyle(fontSize: 36)),
-                const SizedBox(height: 8),
-                const Text(
-                  'Belum ada pesan perhatian manis',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Kirim stiker perhatian pertamamu di atas untuk si dia! 💕',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.withValues(alpha: 0.8),
-                  ),
+                LoveHeaderBadge(profile: profile),
+                const SizedBox(height: 14),
+                CareStickerTray(profile: profile),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Timeline Perhatian & Cinta 💌',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (interactions.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        '${interactions.length} pesan',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
+          ),
+        ),
+        if (interactions.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
+                alignment: Alignment.center,
+                child: Column(
+                  children: [
+                    const Text('💌', style: TextStyle(fontSize: 36)),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Belum ada pesan perhatian manis',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Kirim stiker perhatian pertamamu di atas untuk si dia! 💕',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           )
         else
-          ...interactions.map(
-            (interaction) => LoveTimelineCard(
-              key: ValueKey('interaction_${interaction.id}'),
-              interaction: interaction,
-              profile: profile,
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sliver: SliverList.builder(
+              itemCount: interactions.length,
+              itemBuilder: (context, index) {
+                final interaction = interactions[index];
+                return LoveTimelineCard(
+                  key: ValueKey('interaction_${interaction.id}'),
+                  interaction: interaction,
+                  profile: profile,
+                  currentUid: user?.uid,
+                  replyStickers: allReplyStickers,
+                );
+              },
             ),
           ),
       ],

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/profile_repository.dart';
+import '../../domain/app_error.dart';
+import '../../domain/cycle_profile.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
 import '../calendar/prediction_summary.dart';
 import '../common/widgets/responsive_bounds.dart';
+import '../couple/widgets/couple_invite_dialogs.dart';
 import '../couple/widgets/couple_profile_edit_dialog.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -21,6 +22,21 @@ class SettingsScreen extends ConsumerWidget {
     final AppUpdateState nextState;
     if (current.phase == AppUpdatePhase.updateAvailable) {
       nextState = await notifier.downloadAndApplyPatch();
+    } else if (current.phase == AppUpdatePhase.restartRequired) {
+      if (current.releaseInfo != null) {
+        nextState = await notifier.downloadAndApplyPatch();
+      } else {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pembaruan sudah siap! Tutup lalu buka kembali aplikasi Siklus.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
     } else {
       nextState = await notifier.checkForUpdates(manual: true);
     }
@@ -33,208 +49,68 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _invite(BuildContext context, WidgetRef ref) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    final profileId = ref.read(activeProfileIdProvider).valueOrNull;
-    if (user == null || profileId == null) return;
-    try {
-      final code = await ref
-          .read(profileRepositoryProvider)
-          .createInvite(uid: user.uid, profileId: profileId)
-          .timeout(const Duration(seconds: 15));
-      if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Kode undangan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: CycleColors.primary.withValues(alpha: 0.25)),
-                ),
-                child: SelectableText(
-                  code,
-                  style: Theme.of(dialogContext).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 3,
-                        color: CycleColors.primary,
-                      ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Minta pasangan memasukkan kode ini di layar "Mulai" atau di menu Pengaturan. Berlaku 24 jam.',
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: code)),
-              child: const Text('Salin'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Tutup'),
-            ),
-          ],
+  Future<void> _confirmDisconnectPartner(
+    BuildContext context,
+    WidgetRef ref,
+    CycleProfile profile,
+    String uid,
+  ) async {
+    final isOwner = profile.isOwner(uid);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(isOwner ? 'Putuskan Akses Pasangan?' : 'Keluar dari Profil Pasangan?'),
+        content: Text(
+          isOwner
+              ? 'Pasangan Anda tidak akan lagi bisa melihat atau mengirim catatan ke profil siklus ini.'
+              : 'Anda akan keluar dari profil ini dan kembali ke layar mulai untuk membuat atau bergabung dengan profil lain.',
         ),
-      );
-    } catch (_) {
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isOwner ? 'Putuskan' : 'Keluar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    try {
+      final repo = ref.read(profileRepositoryProvider);
+      if (isOwner) {
+        await repo.removePartner(profileId: profile.id, ownerUid: uid);
+      } else {
+        await repo.leaveProfile(profileId: profile.id, uid: uid);
+      }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal membuat undangan. Pastikan terhubung ke internet.')),
+        SnackBar(
+          content: Text(
+            isOwner
+                ? 'Akses pasangan berhasil diputuskan.'
+                : 'Berhasil keluar dari profil pasangan.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(appErrorMessage(e)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
       );
     }
-  }
-
-  Future<void> _joinWithCode(BuildContext context, WidgetRef ref) async {
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) return;
-    final textController = TextEditingController();
-    var isSubmitting = false;
-    String? errorText;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: CycleColors.primary.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.link_rounded, color: CycleColors.primary, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Gabung Profil Pasangan',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Masukkan 6 digit kode undangan dari pasangan Anda untuk menghubungkan akun.',
-                    style: TextStyle(fontSize: 13, height: 1.4),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const Key('joinCodeInput'),
-                    controller: textController,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.characters,
-                    textAlign: TextAlign.center,
-                    maxLength: 6,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 6,
-                      color: CycleColors.primary,
-                    ),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: 'KODE',
-                      hintStyle: TextStyle(
-                        letterSpacing: 4,
-                        color: Colors.grey.withValues(alpha: 0.5),
-                      ),
-                      errorText: errorText,
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onChanged: (_) {
-                      if (errorText != null) {
-                        setDialogState(() => errorText = null);
-                      }
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSubmitting ? null : () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Batal'),
-                ),
-                FilledButton(
-                  key: const Key('submitJoinCodeBtn'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: CycleColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: isSubmitting
-                      ? null
-                      : () async {
-                          final code = textController.text.trim();
-                          if (code.isEmpty) {
-                            setDialogState(() => errorText = 'Masukkan kode undangan');
-                            return;
-                          }
-                          setDialogState(() {
-                            isSubmitting = true;
-                            errorText = null;
-                          });
-                          try {
-                            await ref
-                                .read(profileRepositoryProvider)
-                                .joinWithCode(uid: user.uid, rawCode: code)
-                                .timeout(const Duration(seconds: 15));
-                            if (!dialogContext.mounted) return;
-                            Navigator.of(dialogContext).pop();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('🎉 Berhasil terhubung dengan profil pasangan!'),
-                                ),
-                              );
-                            }
-                          } on JoinException catch (e) {
-                            setDialogState(() {
-                              isSubmitting = false;
-                              errorText = e.message;
-                            });
-                          } catch (_) {
-                            setDialogState(() {
-                              isSubmitting = false;
-                              errorText = 'Gagal terhubung. Pastikan internet aktif.';
-                            });
-                          }
-                        },
-                  child: isSubmitting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('Gabung', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
   }
 
   @override
@@ -243,22 +119,29 @@ class SettingsScreen extends ConsumerWidget {
     final profile = ref.watch(activeProfileProvider).valueOrNull;
     final user = ref.watch(authStateProvider).valueOrNull;
     final themeMode = ref.watch(themeModeProvider);
-    final updateState = ref.watch(appUpdateControllerProvider);
+    final updateInfo = ref.watch(
+      appUpdateControllerProvider.select(
+        (s) => (s.phase, s.versionSubtitle, s.isBusy),
+      ),
+    );
+    final updatePhase = updateInfo.$1;
+    final versionSubtitle = updateInfo.$2;
+    final updateBusy = updateInfo.$3;
 
     final String updateActionTitle;
     final String updateActionSubtitle;
-    if (updateState.phase == AppUpdatePhase.updateAvailable) {
+    if (updatePhase == AppUpdatePhase.updateAvailable) {
       updateActionTitle = 'Unduh Pembaruan Sekarang';
       updateActionSubtitle =
           'Ada fitur baru! Ketuk untuk memperbarui tanpa instal ulang.';
-    } else if (updateState.phase == AppUpdatePhase.restartRequired) {
+    } else if (updatePhase == AppUpdatePhase.restartRequired) {
       updateActionTitle = 'Pembaruan Siap Diterapkan';
       updateActionSubtitle =
           'Tutup dan buka kembali aplikasi untuk menikmati versi terbaru.';
-    } else if (updateState.phase == AppUpdatePhase.downloading) {
+    } else if (updatePhase == AppUpdatePhase.downloading) {
       updateActionTitle = 'Mengunduh Pembaruan...';
       updateActionSubtitle = 'Mohon tunggu sebentar...';
-    } else if (updateState.phase == AppUpdatePhase.checking) {
+    } else if (updatePhase == AppUpdatePhase.checking) {
       updateActionTitle = 'Memeriksa Pembaruan...';
       updateActionSubtitle = 'Menghubungi server pembaruan...';
     } else {
@@ -266,6 +149,8 @@ class SettingsScreen extends ConsumerWidget {
       updateActionSubtitle =
           'Periksa update terbaru secara instan tanpa hapus aplikasi';
     }
+
+    final isOwner = user != null && profile != null && profile.isOwner(user.uid);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Profil')),
@@ -282,30 +167,43 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor: CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(Icons.favorite_rounded, color: CycleColors.primary),
+                        backgroundColor:
+                            CycleColors.primary.withValues(alpha: 0.14),
+                        child: const Icon(
+                          Icons.favorite_rounded,
+                          color: CycleColors.primary,
+                        ),
                       ),
                       title: Text(
                         profile?.name ?? '-',
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        user != null && profile != null && profile.isOwner(user.uid)
+                        isOwner
                             ? 'Pemilik Profil • ${profile.memberUids.length} anggota'
                             : 'Mode Pasangan • ${profile?.memberUids.length ?? 0} anggota',
                       ),
                       trailing: profile != null
                           ? OutlinedButton.icon(
                               key: const Key('editProfileSettingsBtn'),
-                              onPressed: () => CoupleProfileEditDialog.show(context, profile),
+                              onPressed: () =>
+                                  CoupleProfileEditDialog.show(context, profile),
                               icon: const Icon(Icons.edit_outlined, size: 14),
                               label: const Text('Edit'),
                               style: OutlinedButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 foregroundColor: CycleColors.primary,
-                                side: const BorderSide(color: CycleColors.primary),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                side: const BorderSide(
+                                  color: CycleColors.primary,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
                             )
                           : null,
@@ -314,14 +212,18 @@ class SettingsScreen extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: theme.brightness == Brightness.dark
                                 ? CycleColors.primary.withValues(alpha: 0.1)
                                 : const Color(0xFFFFF0F5),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: CycleColors.primary.withValues(alpha: 0.2),
+                              color:
+                                  CycleColors.primary.withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(
@@ -334,13 +236,17 @@ class SettingsScreen extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.6),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '🌸 ' + (profile.name.isNotEmpty ? profile.name : '-'),
-                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                    '🌸 ${profile.name.isNotEmpty ? profile.name : '-'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -352,16 +258,19 @@ class SettingsScreen extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.6),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '💙 ' + (profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'),
+                                    '💙 ${profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'}',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 14,
-                                      color: profile.partnerName.isNotEmpty ? null : Colors.grey,
+                                      color: profile.partnerName.isNotEmpty
+                                          ? null
+                                          : Colors.grey,
                                     ),
                                   ),
                                 ],
@@ -371,34 +280,88 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                    if (profile != null && isOwner) ...[
+                      const Divider(height: 1),
+                      _SettingsTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              CycleColors.accent.withValues(alpha: 0.14),
+                          child: const Icon(
+                            Icons.group_add_rounded,
+                            color: CycleColors.accent,
+                          ),
+                        ),
+                        title: const Text(
+                          'Undang pasangan',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Buat kode undangan sekali pakai (berlaku 24 jam)',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => showCreateInviteCodeDialog(
+                          context: context,
+                          ref: ref,
+                          profileId: profile.id,
+                        ),
+                      ),
+                    ],
                     const Divider(height: 1),
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor: CycleColors.accent.withValues(alpha: 0.14),
-                        child: const Icon(Icons.group_add_rounded, color: CycleColors.accent),
-                      ),
-                      title: const Text(
-                        'Undang pasangan',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: const Text('Buat kode undangan (berlaku 24 jam)'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _invite(context, ref),
-                    ),
-                    const Divider(height: 1),
-                    _SettingsTile(
-                      leading: CircleAvatar(
-                        backgroundColor: CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(Icons.link_rounded, color: CycleColors.primary),
+                        backgroundColor:
+                            CycleColors.primary.withValues(alpha: 0.14),
+                        child: const Icon(
+                          Icons.link_rounded,
+                          color: CycleColors.primary,
+                        ),
                       ),
                       title: const Text(
                         'Gabung dengan kode undangan',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: const Text('Masukkan kode dari pasangan untuk sinkronisasi'),
+                      subtitle: const Text(
+                        'Masukkan kode dari pasangan untuk sinkronisasi',
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _joinWithCode(context, ref),
+                      onTap: () => showJoinWithCodeDialog(context: context),
                     ),
+                    if (profile != null &&
+                        user != null &&
+                        profile.hasPartner) ...[
+                      const Divider(height: 1),
+                      _SettingsTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              theme.colorScheme.error.withValues(alpha: 0.12),
+                          child: Icon(
+                            Icons.link_off_rounded,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                        title: Text(
+                          isOwner
+                              ? 'Putuskan akses pasangan'
+                              : 'Keluar dari profil pasangan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                        subtitle: Text(
+                          isOwner
+                              ? 'Cabut izin baca & tulis pasangan dari profil ini'
+                              : 'Berhenti terhubung dengan profil pasangan',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _confirmDisconnectPartner(
+                          context,
+                          ref,
+                          profile,
+                          user.uid,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -414,12 +377,17 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.palette_outlined, size: 20, color: CycleColors.primary),
+                        const Icon(
+                          Icons.palette_outlined,
+                          size: 20,
+                          color: CycleColors.primary,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Tampilan Tema',
-                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -433,7 +401,10 @@ class SettingsScreen extends ConsumerWidget {
                           segments: const [
                             ButtonSegment(
                               value: ThemeMode.system,
-                              icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                              icon: Icon(
+                                Icons.brightness_auto_rounded,
+                                size: 18,
+                              ),
                               label: Text('Sistem'),
                             ),
                             ButtonSegment(
@@ -449,7 +420,8 @@ class SettingsScreen extends ConsumerWidget {
                           ],
                           selected: {themeMode},
                           onSelectionChanged: (modes) {
-                            ref.read(themeModeProvider.notifier).state = modes.first;
+                            ref.read(themeModeProvider.notifier).state =
+                                modes.first;
                           },
                         ),
                       ),
@@ -468,7 +440,8 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor: CycleColors.primary.withValues(alpha: 0.14),
+                        backgroundColor:
+                            CycleColors.primary.withValues(alpha: 0.14),
                         child: const Icon(
                           Icons.verified_outlined,
                           color: CycleColors.primary,
@@ -478,12 +451,13 @@ class SettingsScreen extends ConsumerWidget {
                         'Versi Aplikasi Siklus',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text(updateState.versionSubtitle),
+                      subtitle: Text(versionSubtitle),
                     ),
                     const Divider(height: 1),
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor: CycleColors.accent.withValues(alpha: 0.14),
+                        backgroundColor:
+                            CycleColors.accent.withValues(alpha: 0.14),
                         child: const Icon(
                           Icons.system_update_rounded,
                           color: CycleColors.accent,
@@ -494,14 +468,14 @@ class SettingsScreen extends ConsumerWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(updateActionSubtitle),
-                      trailing: updateState.isBusy
+                      trailing: updateBusy
                           ? const SizedBox(
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.refresh_rounded),
-                      onTap: updateState.isBusy
+                      onTap: updateBusy
                           ? null
                           : () => _handleUpdateAction(context, ref),
                     ),
@@ -522,7 +496,10 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const Divider(height: 1),
                   _SettingsTile(
-                    leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
+                    leading: Icon(
+                      Icons.logout_rounded,
+                      color: theme.colorScheme.error,
+                    ),
                     title: Text(
                       'Keluar',
                       style: TextStyle(
@@ -598,7 +575,8 @@ class _SettingsTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     DefaultTextStyle.merge(
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.65),
                       ),
                       child: subtitle!,
                     ),
@@ -619,4 +597,3 @@ class _SettingsTile extends StatelessWidget {
     );
   }
 }
-

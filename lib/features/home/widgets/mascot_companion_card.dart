@@ -121,6 +121,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       },
     );
 
+    if (!mounted) return;
     if (chosen != null && chosen != widget.character) {
       widget.onSelectMascot(chosen);
     }
@@ -220,22 +221,24 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  AnimatedBuilder(
-                    animation: _floatController,
-                    builder: (context, child) {
-                      final dy = (_floatController.value - 0.5) * 6.0;
-                      return Transform.translate(
-                        offset: Offset(0, dy),
-                        child: child,
-                      );
-                    },
-                    child: SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: CustomPaint(
-                        painter: _MascotVectorPainter(
-                          character: widget.character,
-                          moodState: moodState,
+                  RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _floatController,
+                      builder: (context, child) {
+                        final dy = (_floatController.value - 0.5) * 6.0;
+                        return Transform.translate(
+                          offset: Offset(0, dy),
+                          child: child,
+                        );
+                      },
+                      child: SizedBox(
+                        width: 68,
+                        height: 68,
+                        child: CustomPaint(
+                          painter: _MascotVectorPainter(
+                            character: widget.character,
+                            moodState: moodState,
+                          ),
                         ),
                       ),
                     ),

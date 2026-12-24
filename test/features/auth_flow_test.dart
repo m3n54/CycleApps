@@ -23,11 +23,11 @@ Widget harness(MockFirebaseAuth auth, FakeFirebaseFirestore db, Widget child) =>
 void main() {
   setUpAll(() => initializeDateFormatting('id_ID'));
 
-  testWidgets('signed out → LoginScreen with CycleApp branding', (tester) async {
+  testWidgets('signed out → LoginScreen with Siklus branding', (tester) async {
     await tester.pumpWidget(harness(MockFirebaseAuth(), FakeFirebaseFirestore(), const AuthGate()));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('CycleApp'), findsOneWidget);
+    expect(find.text('Siklus'), findsOneWidget);
     expect(find.byType(CycleLogo), findsOneWidget);
     expect(find.text('Lacak siklus bulanan & terhubung harmonis dengan pasangan'), findsOneWidget);
   });
@@ -47,6 +47,15 @@ void main() {
     await tester.pumpWidget(harness(auth, db, const AuthGate()));
     await tester.pumpAndSettle();
     expect(find.byType(HomeShell), findsOneWidget);
+  });
+
+  testWidgets('signed in with stale/missing profile → OnboardingScreen recovery', (tester) async {
+    final auth = MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1', email: 'a@b.co'));
+    final db = FakeFirebaseFirestore();
+    await db.doc('users/u1').set({'activeProfileId': 'deleted_profile'});
+    await tester.pumpWidget(harness(auth, db, const AuthGate()));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsOneWidget);
   });
 
   testWidgets('login screen validates empty fields', (tester) async {

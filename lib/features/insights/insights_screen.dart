@@ -25,16 +25,11 @@ class InsightsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CycleStatsCard(prediction: prediction),
-                const SizedBox(height: 16),
-                SymptomsFrequencyCard(entries: entries),
-                const SizedBox(height: 20),
-                const PhaseGuideSheet(),
-              ],
-            ),
+            CycleStatsCard(prediction: prediction),
+            const SizedBox(height: 16),
+            SymptomsFrequencyCard(entries: entries),
+            const SizedBox(height: 20),
+            const PhaseGuideSheet(),
           ],
         ),
       ),

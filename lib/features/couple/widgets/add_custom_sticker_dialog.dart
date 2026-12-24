@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/app_error.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -62,7 +63,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
 
     try {
       final sticker = CustomCoupleSticker(
-        id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+        id: 'custom_${ref.read(clockProvider)().millisecondsSinceEpoch}',
         emoji: _selectedEmoji,
         text: text,
         isReply: _isReply,
@@ -80,7 +81,8 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorMessage = 'Gagal menyimpan stiker: $e';
+          _errorMessage =
+              appErrorMessage(e, fallback: 'Gagal menyimpan stiker. Coba lagi.');
         });
       }
     }
@@ -203,16 +205,17 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                   labelText: 'Kata-kata Perhatian / Balasan',
                   hintText: 'Contoh: Peluk jauh dari akuu 🤗',
                   errorText: _errorMessage,
-                  counterText: '${_textController.text.length}/35',
                   filled: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
-                onChanged: (_) => setState(() {
-                  if (_errorMessage != null) _errorMessage = null;
-                }),
+                onChanged: (_) {
+                  if (_errorMessage != null) {
+                    setState(() => _errorMessage = null);
+                  }
+                },
               ),
               const SizedBox(height: 8),
 

@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../domain/couple_care.dart';
 import '../../domain/couple_interaction.dart';
 import '../../domain/cycle_mascot.dart';
 import '../../domain/cycle_phase_info.dart';
+import '../../domain/date_formatters.dart';
 import '../../domain/date_key.dart';
-import '../../domain/day_entry.dart';
 import '../../domain/personal_care_advisor.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
@@ -30,14 +29,6 @@ import 'widgets/update_banner_card.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  String _formatDate(DateTime date) {
-    try {
-      return DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(date);
-    } catch (_) {
-      return DateFormat('EEEE, d MMMM yyyy').format(date);
-    }
-  }
-
   void _openTodayLog(BuildContext context, DateTime today) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -54,81 +45,94 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  void _showMutationError(ScaffoldMessengerState? messenger, String fallback) {
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(fallback),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _toggleSelfCareMission({
+    required BuildContext context,
     required WidgetRef ref,
     required String? profileId,
     required String? uid,
     required String todayKey,
-    required DayEntry? todayEntry,
     required String missionId,
   }) {
     if (profileId == null || uid == null) return;
-    final baseEntry = todayEntry ?? DayEntry(date: todayKey);
-    final updatedCompleted = {...baseEntry.selfCareCompleted};
-    if (updatedCompleted.contains(missionId)) {
-      updatedCompleted.remove(missionId);
-    } else {
-      updatedCompleted.add(missionId);
-    }
-    final nextEntry = baseEntry.copyWith(selfCareCompleted: updatedCompleted);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(
       ref
           .read(dayRepositoryProvider)
-          .saveDay(
+          .toggleSelfCareMission(
             profileId: profileId,
             uid: uid,
-            entry: nextEntry,
+            date: todayKey,
+            missionId: missionId,
           )
           .catchError((Object e) {
         debugPrint('Gagal menyimpan checklist self-care: $e');
+        _showMutationError(messenger, 'Gagal menyimpan checklist self-care. Coba lagi.');
       }),
     );
   }
 
   void _sendCoupleSignal({
+    required BuildContext context,
     required WidgetRef ref,
     required String? profileId,
     required CoupleSignal? signal,
   }) {
     if (profileId == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(
       ref
           .read(profileRepositoryProvider)
           .sendSignal(profileId: profileId, signal: signal)
           .catchError((Object e) {
         debugPrint('Gagal mengirim kode pasangan: $e');
+        _showMutationError(messenger, 'Gagal mengirim kode pasangan. Coba lagi.');
       }),
     );
   }
 
   void _sendPartnerReaction({
+    required BuildContext context,
     required WidgetRef ref,
     required String? profileId,
     required PartnerReaction? reaction,
   }) {
     if (profileId == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(
       ref
           .read(profileRepositoryProvider)
           .sendReaction(profileId: profileId, reaction: reaction)
           .catchError((Object e) {
         debugPrint('Gagal mengirim balasan pasangan: $e');
+        _showMutationError(messenger, 'Gagal mengirim balasan pasangan. Coba lagi.');
       }),
     );
   }
 
   void _updateMascot({
+    required BuildContext context,
     required WidgetRef ref,
     required String? profileId,
     required MascotCharacter mascot,
   }) {
     if (profileId == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(
       ref
           .read(profileRepositoryProvider)
           .updateMascot(profileId: profileId, mascot: mascot)
           .catchError((Object e) {
         debugPrint('Gagal mengubah maskot: $e');
+        _showMutationError(messenger, 'Gagal mengubah maskot. Coba lagi.');
       }),
     );
   }
@@ -140,21 +144,16 @@ class HomeScreen extends ConsumerWidget {
     final user = ref.watch(authStateProvider).valueOrNull;
     final profileId = ref.watch(activeProfileIdProvider).valueOrNull;
     final profile = ref.watch(activeProfileProvider).valueOrNull;
-    final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
+    final dayEntriesAsync = ref.watch(dayEntriesProvider);
+    final entriesByDate = ref.watch(dayEntriesByDateProvider);
     final prediction = ref.watch(predictionProvider);
     final interactions = ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
+    final now = ref.watch(clockProvider)();
 
     final todayKey = dateKey(today);
     final yesterdayKey = dateKey(addDays(today, -1));
-    DayEntry? todayEntry;
-    DayEntry? yesterdayEntry;
-    for (final entry in entries) {
-      if (entry.date == todayKey) {
-        todayEntry = entry;
-      } else if (entry.date == yesterdayKey) {
-        yesterdayEntry = entry;
-      }
-    }
+    final todayEntry = entriesByDate[todayKey];
+    final yesterdayEntry = entriesByDate[yesterdayKey];
 
     final phase = prediction.currentPhase(today);
     final phaseInfo = CyclePhaseInfo.forPhase(phase);
@@ -174,13 +173,12 @@ class HomeScreen extends ConsumerWidget {
       todayEntry: todayEntry,
     );
     final missions = PersonalCareAdvisor.missionsForPhase(phase);
-    final dateSubtitle = _formatDate(today);
-    final updateState = ref.watch(appUpdateControllerProvider);
+    final dateSubtitle = formatFullIndonesianDate(today);
 
     ref.listen<AppUpdateState>(appUpdateControllerProvider, (previous, next) {
       if (previous?.phase != AppUpdatePhase.updateAvailable &&
           next.phase == AppUpdatePhase.updateAvailable &&
-          !next.bannerDismissed) {
+          (!next.bannerDismissed || next.isForceUpdate)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
             unawaited(
@@ -207,7 +205,7 @@ class HomeScreen extends ConsumerWidget {
     for (final interaction in interactions) {
       if (user != null && interaction.senderUid != user.uid) {
         final isUnreplied = !interaction.isRead || interaction.repliedAt == null;
-        final isRecent = DateTime.now().difference(interaction.createdAt).inHours.abs() < 24 ||
+        final isRecent = now.difference(interaction.createdAt).inHours.abs() < 24 ||
             today.difference(interaction.createdAt).inHours.abs() < 24;
         if (isUnreplied && isRecent) {
           incomingLove = interaction;
@@ -308,18 +306,8 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ],
 
-                // OTA Update Banner (Shorebird Code Push)
-                UpdateBannerCard(
-                  updateState: updateState,
-                  onDownload: () => unawaited(
-                    ref
-                        .read(appUpdateControllerProvider.notifier)
-                        .downloadAndApplyPatch(),
-                  ),
-                  onDismiss: () => ref
-                      .read(appUpdateControllerProvider.notifier)
-                      .dismissBanner(),
-                ),
+                // OTA Update Banner (terisolasi agar progress download tidak me-rebuild HomeScreen)
+                const _HomeUpdateBannerSection(),
 
                 // Mascot Companion Card
                 MascotCompanionCard(
@@ -329,6 +317,7 @@ class HomeScreen extends ConsumerWidget {
                   isPartner: isPartner,
                   partnerName: profileName,
                   onSelectMascot: (mascot) => _updateMascot(
+                    context: context,
                     ref: ref,
                     profileId: profileId ?? profile?.id,
                     mascot: mascot,
@@ -442,11 +431,13 @@ class HomeScreen extends ConsumerWidget {
                   activeSignal: profile?.activeSignal,
                   signalReaction: profile?.signalReaction,
                   onSelectSignal: (signal) => _sendCoupleSignal(
+                    context: context,
                     ref: ref,
                     profileId: profileId ?? profile?.id,
                     signal: signal,
                   ),
                   onSelectReaction: (reaction) => _sendPartnerReaction(
+                    context: context,
                     ref: ref,
                     profileId: profileId ?? profile?.id,
                     reaction: reaction,
@@ -465,12 +456,13 @@ class HomeScreen extends ConsumerWidget {
                   SelfCareChecklistCard(
                     missions: missions,
                     completedIds: todayEntry?.selfCareCompleted ?? const {},
+                    enabled: !dayEntriesAsync.isLoading,
                     onToggleMission: (missionId) => _toggleSelfCareMission(
+                      context: context,
                       ref: ref,
                       profileId: profileId ?? profile?.id,
                       uid: user?.uid,
                       todayKey: todayKey,
-                      todayEntry: todayEntry,
                       missionId: missionId,
                     ),
                   ),
@@ -488,6 +480,23 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _HomeUpdateBannerSection extends ConsumerWidget {
+  const _HomeUpdateBannerSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final updateState = ref.watch(appUpdateControllerProvider);
+    return UpdateBannerCard(
+      updateState: updateState,
+      onDownload: () => unawaited(
+        ref.read(appUpdateControllerProvider.notifier).downloadAndApplyPatch(),
+      ),
+      onDismiss: () =>
+          ref.read(appUpdateControllerProvider.notifier).dismissBanner(),
     );
   }
 }

@@ -106,6 +106,12 @@ class TodaySummaryCard extends StatelessWidget {
                     label: sexualActivityLabel(entry!.sexualActivity!),
                     color: CycleColors.phaseLuteal,
                   ),
+                if (entry!.selfCareCompleted.isNotEmpty)
+                  _SummaryChip(
+                    icon: Icons.task_alt_rounded,
+                    label: '${entry!.selfCareCompleted.length} misi self-care',
+                    color: CycleColors.primary,
+                  ),
               ],
             ),
             if (entry!.note.trim().isNotEmpty) ...[

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/app_error.dart';
+import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
@@ -48,16 +50,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
       case 'default_care_8':
         return 'Kangen Banget';
       default:
-        return sticker.text.length > 14
-            ? '${sticker.text.substring(0, 14)}…'
-            : sticker.text;
+        final chars = sticker.text.characters;
+        return chars.length > 14 ? '${chars.take(14)}…' : sticker.text;
     }
   }
 
   Future<void> _sendSticker(CustomCoupleSticker sticker) async {
     if (_isSending) return;
 
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).valueOrNull ??
+        ref.read(authRepositoryProvider).currentUser;
     if (user == null) return;
 
     final isOwner = widget.profile.isOwner(user.uid);
@@ -97,7 +99,9 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim perhatian: $e'),
+            content: Text(
+              appErrorMessage(e, fallback: 'Gagal mengirim perhatian. Coba lagi.'),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -113,7 +117,8 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
     final note = _noteController.text.trim();
     if (note.isEmpty || _isSending) return;
 
-    final user = ref.read(authStateProvider).valueOrNull;
+    final user = ref.read(authStateProvider).valueOrNull ??
+        ref.read(authRepositoryProvider).currentUser;
     if (user == null) return;
 
     final isOwner = widget.profile.isOwner(user.uid);
@@ -151,7 +156,9 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim pesan: $e'),
+            content: Text(
+              appErrorMessage(e, fallback: 'Gagal mengirim pesan. Coba lagi.'),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -204,7 +211,9 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Gagal menghapus stiker: $e'),
+              content: Text(
+                appErrorMessage(e, fallback: 'Gagal menghapus stiker. Coba lagi.'),
+              ),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
@@ -225,7 +234,6 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(authStateProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final customCareStickers =
@@ -353,9 +361,11 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
           TextField(
             key: const Key('quickLoveNoteInput'),
             controller: _noteController,
+            maxLength: 300,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _sendStandaloneNote(),
             decoration: InputDecoration(
+              counterText: '',
               hintText: 'Tulis pesan manis tambahan... (opsional)',
               hintStyle: TextStyle(
                 fontSize: 13,

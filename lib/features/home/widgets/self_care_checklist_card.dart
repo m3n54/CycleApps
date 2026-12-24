@@ -9,11 +9,13 @@ class SelfCareChecklistCard extends StatelessWidget {
     required this.missions,
     required this.completedIds,
     required this.onToggleMission,
+    this.enabled = true,
   });
 
   final List<SelfCareMission> missions;
   final Set<String> completedIds;
   final ValueChanged<String> onToggleMission;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +104,7 @@ class SelfCareChecklistCard extends StatelessWidget {
             _MissionTile(
               mission: mission,
               isCompleted: completedIds.contains(mission.id),
-              onTap: () => onToggleMission(mission.id),
+              onTap: enabled ? () => onToggleMission(mission.id) : null,
             ),
             if (mission != missions.last) const SizedBox(height: 8),
           ],
@@ -121,7 +123,7 @@ class _MissionTile extends StatelessWidget {
 
   final SelfCareMission mission;
   final bool isCompleted;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -72,9 +72,11 @@ class CycleLogo extends StatelessWidget {
           ),
 
           // Custom Vector Emblem (Twin Ribbon Heart & Moon)
-          CustomPaint(
-            size: Size(size * 0.72, size * 0.72),
-            painter: _TwinRibbonPainter(),
+          RepaintBoundary(
+            child: CustomPaint(
+              size: Size(size * 0.72, size * 0.72),
+              painter: const _TwinRibbonPainter(),
+            ),
           ),
         ],
       ),
@@ -83,6 +85,8 @@ class CycleLogo extends StatelessWidget {
 }
 
 class _TwinRibbonPainter extends CustomPainter {
+  const _TwinRibbonPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2.0;

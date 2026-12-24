@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../domain/date_formatters.dart';
 import '../../domain/date_key.dart';
 import '../../domain/day_entry.dart';
 import '../../state/providers.dart';
@@ -28,8 +28,32 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   SexualActivity? _sexualActivity;
   Set<String> _selfCareCompleted = {};
   final _note = TextEditingController();
+  bool _hydrated = false;
+  bool _hasUserEdited = false;
 
   String get _key => dateKey(widget.date);
+
+  void _hydrateFromEntries(List<DayEntry> entries) {
+    if (_hydrated || _hasUserEdited) return;
+    _hydrated = true;
+    for (final e in entries) {
+      if (e.date == _key) {
+        _flow = e.flow;
+        _symptoms
+          ..clear()
+          ..addAll(e.symptoms);
+        _moods
+          ..clear()
+          ..addAll(e.moods);
+        _energy = e.energy;
+        _cervicalMucus = e.cervicalMucus;
+        _sexualActivity = e.sexualActivity;
+        _selfCareCompleted = {...e.selfCareCompleted};
+        _note.text = e.note;
+        break;
+      }
+    }
+  }
 
   static const _flowOptions = <(FlowLevel, String, IconData)>[
     (FlowLevel.spotting, 'Spotting', Icons.water_drop_outlined),
@@ -80,19 +104,9 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   @override
   void initState() {
     super.initState();
-    final entries = ref.read(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
-    for (final e in entries) {
-      if (e.date == _key) {
-        _flow = e.flow;
-        _symptoms.addAll(e.symptoms);
-        _moods.addAll(e.moods);
-        _energy = e.energy;
-        _cervicalMucus = e.cervicalMucus;
-        _sexualActivity = e.sexualActivity;
-        _selfCareCompleted = {...e.selfCareCompleted};
-        _note.text = e.note;
-        break;
-      }
+    final entriesAsync = ref.read(dayEntriesProvider);
+    if (entriesAsync.hasValue) {
+      _hydrateFromEntries(entriesAsync.value!);
     }
   }
 
@@ -117,6 +131,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
       selfCareCompleted: _selfCareCompleted,
       note: _note.text.trim(),
     );
+    final messenger = ScaffoldMessenger.maybeOf(context);
     // Tidak di-await: saat offline Future baru selesai setelah sinkron.
     unawaited(
       ref
@@ -128,6 +143,12 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
           )
           .catchError((Object e) {
         debugPrint('Gagal menyimpan catatan harian: $e');
+        messenger?.showSnackBar(
+          const SnackBar(
+            content: Text('Gagal menyimpan catatan harian. Coba lagi.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }),
     );
     Navigator.of(context).pop();
@@ -135,6 +156,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
 
   void _toggleMood(Mood mood) {
     setState(() {
+      _hasUserEdited = true;
       if (_moods.contains(mood)) {
         _moods.remove(mood);
       } else {
@@ -145,6 +167,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
 
   void _toggleSymptom(Symptom symptom) {
     setState(() {
+      _hasUserEdited = true;
       if (_symptoms.contains(symptom)) {
         _symptoms.remove(symptom);
       } else {
@@ -155,9 +178,15 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<List<DayEntry>>>(dayEntriesProvider, (_, next) {
+      if (next.hasValue && !_hydrated && !_hasUserEdited && mounted) {
+        setState(() => _hydrateFromEntries(next.value!));
+      }
+    });
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final formattedDate = DateFormat('d MMMM y', 'id_ID').format(widget.date);
+    final formattedDate = formatDayMonthYearIndonesian(widget.date);
 
     return Scaffold(
       appBar: AppBar(
@@ -184,7 +213,10 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       icon: icon,
                       selected: _flow == level,
                       activeColor: CycleColors.phaseMenstrual,
-                      onTap: () => setState(() => _flow = _flow == level ? null : level),
+                      onTap: () => setState(() {
+                        _hasUserEdited = true;
+                        _flow = _flow == level ? null : level;
+                      }),
                     ),
                 ],
               ),
@@ -204,7 +236,10 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       icon: icon,
                       selected: _energy == energy,
                       activeColor: CycleColors.secondary,
-                      onTap: () => setState(() => _energy = _energy == energy ? null : energy),
+                      onTap: () => setState(() {
+                        _hasUserEdited = true;
+                        _energy = _energy == energy ? null : energy;
+                      }),
                     ),
                 ],
               ),
@@ -265,9 +300,10 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       icon: icon,
                       selected: _cervicalMucus == mucus,
                       activeColor: CycleColors.phaseFollicular,
-                      onTap: () => setState(
-                        () => _cervicalMucus = _cervicalMucus == mucus ? null : mucus,
-                      ),
+                      onTap: () => setState(() {
+                        _hasUserEdited = true;
+                        _cervicalMucus = _cervicalMucus == mucus ? null : mucus;
+                      }),
                     ),
                 ],
               ),
@@ -287,9 +323,10 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       icon: icon,
                       selected: _sexualActivity == activity,
                       activeColor: CycleColors.phaseLuteal,
-                      onTap: () => setState(
-                        () => _sexualActivity = _sexualActivity == activity ? null : activity,
-                      ),
+                      onTap: () => setState(() {
+                        _hasUserEdited = true;
+                        _sexualActivity = _sexualActivity == activity ? null : activity;
+                      }),
                     ),
                 ],
               ),
@@ -302,6 +339,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
               child: TextField(
                 key: const Key('note'),
                 controller: _note,
+                onChanged: (_) => _hasUserEdited = true,
                 maxLines: 4,
                 maxLength: 2000,
                 decoration: InputDecoration(

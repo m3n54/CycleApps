@@ -7,18 +7,7 @@ import '../../../theme/cycle_theme.dart';
 class PhaseGuideSheet extends StatefulWidget {
   const PhaseGuideSheet({super.key});
 
-  static Color colorForPhase(CyclePhase phase) {
-    switch (phase) {
-      case CyclePhase.menstrual:
-        return CycleColors.phaseMenstrual;
-      case CyclePhase.follicular:
-        return CycleColors.phaseFollicular;
-      case CyclePhase.ovulation:
-        return CycleColors.phaseOvulation;
-      case CyclePhase.luteal:
-        return CycleColors.phaseLuteal;
-    }
-  }
+  static Color colorForPhase(CyclePhase phase) => CycleColors.forPhase(phase);
 
   @override
   State<PhaseGuideSheet> createState() => _PhaseGuideSheetState();

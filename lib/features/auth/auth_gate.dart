@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/app_error.dart';
 import '../../state/providers.dart';
 import '../home/home_shell.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -14,14 +15,29 @@ class AuthGate extends ConsumerWidget {
     final auth = ref.watch(authStateProvider);
     return auth.when(
       loading: () => const _Loading(),
-      error: (e, _) => _Error('$e'),
+      error: (e, _) => _Error(
+        message: appErrorMessage(e),
+        onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+      ),
       data: (user) {
         if (user == null) return const LoginScreen();
-        final active = ref.watch(activeProfileIdProvider);
-        return active.when(
+        final activeIdAsync = ref.watch(activeProfileIdProvider);
+        return activeIdAsync.when(
           loading: () => const _Loading(),
-          error: (e, _) => _Error('$e'),
-          data: (id) => id == null ? const OnboardingScreen() : const HomeShell(),
+          error: (e, _) => _Error(
+            message: appErrorMessage(e),
+            onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+          ),
+          data: (id) {
+            if (id == null) return const OnboardingScreen();
+            final profileAsync = ref.watch(activeProfileProvider);
+            return profileAsync.when(
+              loading: () => const _Loading(),
+              error: (_, _) => const OnboardingScreen(),
+              data: (profile) =>
+                  profile == null ? const OnboardingScreen() : const HomeShell(),
+            );
+          },
         );
       },
     );
@@ -36,9 +52,34 @@ class _Loading extends StatelessWidget {
 }
 
 class _Error extends StatelessWidget {
-  const _Error(this.message);
+  const _Error({
+    required this.message,
+    required this.onSignOut,
+  });
+
   final String message;
+  final VoidCallback onSignOut;
+
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(body: Center(child: Text('Terjadi kesalahan: $message')));
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: onSignOut,
+                  child: const Text('Keluar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }

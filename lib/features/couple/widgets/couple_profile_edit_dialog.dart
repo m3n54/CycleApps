@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/app_error.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -82,7 +83,9 @@ class _CoupleProfileEditDialogState
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal memperbarui profil: $e'),
+            content: Text(
+              appErrorMessage(e, fallback: 'Gagal memperbarui profil. Coba lagi.'),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -179,15 +182,19 @@ class _CoupleProfileEditDialogState
             InkWell(
               key: const Key('pickAnniversaryDateBtn'),
               onTap: () async {
+                final firstDate = DateTime(1970);
+                final rawInitial = _selectedDate ?? today;
+                final initialDate = rawInitial.isBefore(firstDate)
+                    ? firstDate
+                    : (rawInitial.isAfter(today) ? today : rawInitial);
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _selectedDate ?? today,
-                  firstDate: DateTime(1970),
+                  initialDate: initialDate,
+                  firstDate: firstDate,
                   lastDate: today,
                 );
-                if (picked != null) {
-                  setState(() => _selectedDate = picked);
-                }
+                if (!mounted || picked == null) return;
+                setState(() => _selectedDate = picked);
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(

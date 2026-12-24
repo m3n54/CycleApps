@@ -28,10 +28,10 @@ void main() {
     db = FakeFirebaseFirestore();
   });
 
-  testWidgets('renders CycleApp onboarding header, logo, and role cards', (tester) async {
+  testWidgets('renders Siklus onboarding header, logo, and role cards', (tester) async {
     await pump(tester);
     expect(find.byType(CycleLogo), findsOneWidget);
-    expect(find.text('Selamat Datang di CycleApp'), findsOneWidget);
+    expect(find.text('Selamat Datang di Siklus'), findsOneWidget);
     expect(find.text('Pilih bagaimana Anda ingin menggunakan aplikasi'), findsOneWidget);
     expect(find.text('Saya yang Mencatat Siklus'), findsOneWidget);
     expect(find.text('Saya Diundang Pasangan'), findsOneWidget);
@@ -86,5 +86,19 @@ void main() {
     await tester.tap(joinBtn);
     await tester.pumpAndSettle();
     expect(find.text('Kode undangan tidak ditemukan.'), findsOneWidget);
+  });
+
+  testWidgets('onboarding provides sign-out escape path', (tester) async {
+    await pump(tester);
+    final signOutBtn = find.byKey(const Key('onboardingSignOutBtn'));
+    await tester.scrollUntilVisible(
+      signOutBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(signOutBtn);
+    await tester.pumpAndSettle();
+    expect(auth.currentUser, isNull);
   });
 }

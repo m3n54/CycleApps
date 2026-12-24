@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/app_error.dart';
+import '../../../domain/couple_care.dart';
 import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
@@ -11,14 +13,19 @@ class LoveTimelineCard extends ConsumerWidget {
     super.key,
     required this.interaction,
     required this.profile,
+    this.currentUid,
+    this.replyStickers,
   });
 
   final CoupleInteraction interaction;
   final CycleProfile profile;
+  final String? currentUid;
+  final List<CustomCoupleSticker>? replyStickers;
 
-  String _formatTime(DateTime dt) {
-    final now = DateTime.now();
-    final diff = now.difference(dt);
+  String _formatTime(DateTime dt, DateTime now) {
+    final localDt = dt.toLocal();
+    final rawDiff = now.difference(localDt);
+    final diff = rawDiff.isNegative ? Duration.zero : rawDiff;
 
     if (diff.inSeconds < 60) {
       return 'Baru saja';
@@ -29,8 +36,14 @@ class LoveTimelineCard extends ConsumerWidget {
     } else if (diff.inDays < 7) {
       return '${diff.inDays} hari lalu';
     } else {
-      return '${dt.day}/${dt.month}/${dt.year}';
+      return '${localDt.day}/${localDt.month}/${localDt.year}';
     }
+  }
+
+  String _firstGrapheme(String text, String fallback) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return fallback;
+    return trimmed.characters.first.toUpperCase();
   }
 
   Future<void> _handleReply(
@@ -59,7 +72,9 @@ class LoveTimelineCard extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim balasan: $e'),
+            content: Text(
+              appErrorMessage(e, fallback: 'Gagal mengirim balasan. Coba lagi.'),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -67,18 +82,76 @@ class LoveTimelineCard extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmDeleteReplySticker(
+    BuildContext context,
+    WidgetRef ref,
+    CustomCoupleSticker sticker,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Hapus Stiker Balasan ${sticker.emoji}?'),
+        content: Text(
+          'Apakah kamu yakin ingin menghapus stiker balasan "${sticker.text}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            key: Key('confirmDeleteReplySticker_${sticker.id}'),
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        await ref.read(profileRepositoryProvider).deleteCustomSticker(
+              profileId: profile.id,
+              stickerId: sticker.id,
+            );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Stiker balasan ${sticker.emoji} dihapus'),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                appErrorMessage(e, fallback: 'Gagal menghapus stiker balasan.'),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authStateProvider).valueOrNull;
-    final isMe = interaction.senderUid == user?.uid;
+    final resolvedUid = currentUid ?? ref.watch(authStateProvider).valueOrNull?.uid;
+    final now = ref.watch(clockProvider)();
+    final isMe = interaction.senderUid == resolvedUid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final customReplyStickers =
-        profile.customStickers.where((s) => s.isReply).toList();
-    final allReplyStickers = [
-      ...CoupleCareCatalog.defaultReplyStickers,
-      ...customReplyStickers,
-    ];
+    final allReplyStickers = replyStickers ??
+        [
+          ...CoupleCareCatalog.defaultReplyStickers,
+          ...profile.customStickers.where((s) => s.isReply),
+        ];
 
     return Container(
       width: double.infinity,
@@ -112,7 +185,7 @@ class LoveTimelineCard extends ConsumerWidget {
                     ? CycleColors.primary.withValues(alpha: 0.15)
                     : CycleColors.secondary.withValues(alpha: 0.15),
                 child: Text(
-                  isMe ? 'K' : (interaction.senderName.isNotEmpty ? interaction.senderName[0] : 'P'),
+                  isMe ? 'K' : _firstGrapheme(interaction.senderName, 'P'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -134,7 +207,7 @@ class LoveTimelineCard extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      _formatTime(interaction.createdAt),
+                      _formatTime(interaction.createdAt, now),
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.grey.withValues(alpha: 0.8),
@@ -157,7 +230,11 @@ class LoveTimelineCard extends ConsumerWidget {
                       SizedBox(width: 3),
                       Text(
                         'Dibaca',
-                        style: TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.green,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -259,7 +336,7 @@ class LoveTimelineCard extends ConsumerWidget {
                       const Spacer(),
                       if (interaction.repliedAt != null)
                         Text(
-                          _formatTime(interaction.repliedAt!),
+                          _formatTime(interaction.repliedAt!, now),
                           style: TextStyle(
                             fontSize: 10,
                             color: Colors.grey.withValues(alpha: 0.8),
@@ -309,6 +386,46 @@ class LoveTimelineCard extends ConsumerWidget {
                 separatorBuilder: (context, index) => const SizedBox(width: 6),
                 itemBuilder: (context, index) {
                   final replySticker = allReplyStickers[index];
+                  final isCustom = !replySticker.id.startsWith('default_');
+                  if (isCustom) {
+                    return GestureDetector(
+                      key: Key('reply_chip_${replySticker.id}'),
+                      onLongPress: () =>
+                          _confirmDeleteReplySticker(context, ref, replySticker),
+                      child: InputChip(
+                        avatar: Text(
+                          replySticker.emoji,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        label: Text(
+                          replySticker.text,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        backgroundColor: isDark
+                            ? CycleColors.primary.withValues(alpha: 0.12)
+                            : CycleColors.primary.withValues(alpha: 0.06),
+                        side: BorderSide(
+                          color: CycleColors.primary.withValues(alpha: 0.2),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        onPressed: () =>
+                            _handleReply(context, ref, replySticker),
+                        onDeleted: () => _confirmDeleteReplySticker(
+                          context,
+                          ref,
+                          replySticker,
+                        ),
+                        deleteIcon: const Icon(Icons.close_rounded, size: 14),
+                        deleteButtonTooltipMessage: 'Hapus stiker balasan',
+                      ),
+                    );
+                  }
                   return ActionChip(
                     key: Key('reply_chip_${replySticker.id}'),
                     avatar: Text(
@@ -317,7 +434,10 @@ class LoveTimelineCard extends ConsumerWidget {
                     ),
                     label: Text(
                       replySticker.text,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     backgroundColor: isDark
                         ? CycleColors.primary.withValues(alpha: 0.12)
