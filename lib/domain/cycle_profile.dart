@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 import 'couple_care.dart';
 import 'couple_interaction.dart';
 import 'cycle_mascot.dart';
+import 'day_entry.dart';
 
 class CycleProfile {
   const CycleProfile({
@@ -69,8 +72,8 @@ class CycleProfile {
       );
 
   factory CycleProfile.fromMap(String id, Map<String, dynamic> map) {
-    final rawStickers = map['customStickers'] as List?;
-    final customStickers = rawStickers != null
+    final rawStickers = map['customStickers'];
+    final customStickers = rawStickers is List
         ? rawStickers
             .whereType<Map>()
             .map((e) => CustomCoupleSticker.fromMap(Map<String, dynamic>.from(e)))
@@ -88,39 +91,80 @@ class CycleProfile {
       parsedAnniversary = DateTime.tryParse(rawAnniversary);
     } else if (rawAnniversary is DateTime) {
       parsedAnniversary = rawAnniversary;
-    } else {
+    } else if (rawAnniversary != null) {
       try {
-        parsedAnniversary = (rawAnniversary as dynamic)?.toDate() as DateTime?;
+        final dynamic dt = (rawAnniversary as dynamic).toDate();
+        if (dt is DateTime) parsedAnniversary = dt.toLocal();
       } catch (_) {
         parsedAnniversary = null;
       }
     }
 
+    final rawMembers = map['memberUids'];
+    final memberUids = rawMembers is List
+        ? rawMembers.whereType<String>().toList()
+        : const <String>[];
+
+    final rawOwnerUid = map['ownerUid'];
+    final rawName = map['name'];
+    final rawPartnerName = map['partnerName'];
+    final rawCycleLen = map['defaultCycleLength'];
+    final rawPeriodLen = map['defaultPeriodLength'];
+
     return CycleProfile(
       id: id,
-      ownerUid: (map['ownerUid'] as String?) ?? '',
-      memberUids: List<String>.from(map['memberUids'] as List? ?? const []),
-      name: (map['name'] as String?) ?? '',
-      partnerName: (map['partnerName'] as String?) ?? '',
-      defaultCycleLength: (map['defaultCycleLength'] as num?)?.toInt() ?? 28,
-      defaultPeriodLength: (map['defaultPeriodLength'] as num?)?.toInt() ?? 5,
-      activeSignal: _enumOrNull(CoupleSignal.values, map['activeSignal']),
-      signalReaction: _enumOrNull(PartnerReaction.values, map['signalReaction']),
+      ownerUid: rawOwnerUid is String ? rawOwnerUid : '',
+      memberUids: memberUids,
+      name: rawName is String ? rawName : '',
+      partnerName: rawPartnerName is String ? rawPartnerName : '',
+      defaultCycleLength:
+          rawCycleLen is num ? rawCycleLen.toInt().clamp(15, 60) : 28,
+      defaultPeriodLength:
+          rawPeriodLen is num ? rawPeriodLen.toInt().clamp(1, 15) : 5,
+      activeSignal: enumOrNull(CoupleSignal.values, map['activeSignal']),
+      signalReaction:
+          enumOrNull(PartnerReaction.values, map['signalReaction']),
       customStickers: customStickers,
       lastInteraction: lastInteraction,
-      selectedMascot: _enumOrNull(MascotCharacter.values, map['selectedMascot']) ??
-          MascotCharacter.mochiKitten,
+      selectedMascot:
+          enumOrNull(MascotCharacter.values, map['selectedMascot']) ??
+              MascotCharacter.mochiKitten,
       anniversaryDate: parsedAnniversary,
     );
   }
 
-  factory CycleProfile.fromDoc(dynamic doc) =>
-      CycleProfile.fromMap(doc.id as String, (doc.data() as Map<String, dynamic>?) ?? {});
-}
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CycleProfile &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          ownerUid == other.ownerUid &&
+          listEquals(memberUids, other.memberUids) &&
+          name == other.name &&
+          partnerName == other.partnerName &&
+          defaultCycleLength == other.defaultCycleLength &&
+          defaultPeriodLength == other.defaultPeriodLength &&
+          activeSignal == other.activeSignal &&
+          signalReaction == other.signalReaction &&
+          listEquals(customStickers, other.customStickers) &&
+          mapEquals(lastInteraction, other.lastInteraction) &&
+          selectedMascot == other.selectedMascot &&
+          anniversaryDate == other.anniversaryDate;
 
-T? _enumOrNull<T extends Enum>(List<T> values, Object? name) {
-  for (final v in values) {
-    if (v.name == name) return v;
-  }
-  return null;
+  @override
+  int get hashCode => Object.hash(
+        id,
+        ownerUid,
+        Object.hashAll(memberUids),
+        name,
+        partnerName,
+        defaultCycleLength,
+        defaultPeriodLength,
+        activeSignal,
+        signalReaction,
+        Object.hashAll(customStickers),
+        selectedMascot,
+        anniversaryDate,
+      );
 }

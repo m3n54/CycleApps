@@ -38,15 +38,16 @@ class DayEntry {
   bool get isPeriodDay =>
       flow == FlowLevel.light || flow == FlowLevel.medium || flow == FlowLevel.heavy;
 
-  bool get isEmpty =>
-      flow == null &&
-      symptoms.isEmpty &&
-      moods.isEmpty &&
-      energy == null &&
-      cervicalMucus == null &&
-      sexualActivity == null &&
-      selfCareCompleted.isEmpty &&
-      note.trim().isEmpty;
+  bool get hasLogDetails =>
+      flow != null ||
+      symptoms.isNotEmpty ||
+      moods.isNotEmpty ||
+      energy != null ||
+      cervicalMucus != null ||
+      sexualActivity != null ||
+      note.trim().isNotEmpty;
+
+  bool get isEmpty => !hasLogDetails && selfCareCompleted.isEmpty;
 
   DayEntry copyWith({
     String? date,
@@ -86,21 +87,32 @@ class DayEntry {
         'note': note,
       };
 
-  factory DayEntry.fromMap(Map<String, dynamic> map) => DayEntry(
-        date: map['date'] as String,
-        flow: _enumOrNull(FlowLevel.values, map['flow']),
-        symptoms: _enumSet(Symptom.values, map['symptoms']),
-        moods: _enumSet(Mood.values, map['moods']),
-        energy: _enumOrNull(Energy.values, map['energy']),
-        cervicalMucus: _enumOrNull(CervicalMucus.values, map['cervicalMucus']),
-        sexualActivity: _enumOrNull(SexualActivity.values, map['sexualActivity']),
-        selfCareCompleted: _stringSet(map['selfCareCompleted']),
-        note: (map['note'] as String?) ?? '',
-        updatedBy: map['updatedBy'] as String?,
-      );
+  factory DayEntry.fromMap(
+    Map<String, dynamic> map, {
+    String fallbackDate = '',
+  }) {
+    final rawDate = map['date'];
+    final date =
+        (rawDate is String && rawDate.isNotEmpty) ? rawDate : fallbackDate;
+    final rawNote = map['note'];
+    final rawUpdatedBy = map['updatedBy'];
+    return DayEntry(
+      date: date,
+      flow: enumOrNull(FlowLevel.values, map['flow']),
+      symptoms: _enumSet(Symptom.values, map['symptoms']),
+      moods: _enumSet(Mood.values, map['moods']),
+      energy: enumOrNull(Energy.values, map['energy']),
+      cervicalMucus: enumOrNull(CervicalMucus.values, map['cervicalMucus']),
+      sexualActivity: enumOrNull(SexualActivity.values, map['sexualActivity']),
+      selfCareCompleted: _stringSet(map['selfCareCompleted']),
+      note: rawNote is String ? rawNote : '',
+      updatedBy: rawUpdatedBy is String ? rawUpdatedBy : null,
+    );
+  }
 }
 
-T? _enumOrNull<T extends Enum>(List<T> values, Object? name) {
+T? enumOrNull<T extends Enum>(List<T> values, Object? name) {
+  if (name is! String) return null;
   for (final v in values) {
     if (v.name == name) return v;
   }
@@ -109,7 +121,7 @@ T? _enumOrNull<T extends Enum>(List<T> values, Object? name) {
 
 Set<T> _enumSet<T extends Enum>(List<T> values, Object? raw) {
   if (raw is! List) return <T>{};
-  return raw.map((n) => _enumOrNull(values, n)).whereType<T>().toSet();
+  return raw.map((n) => enumOrNull(values, n)).whereType<T>().toSet();
 }
 
 Set<String> _stringSet(Object? raw) {

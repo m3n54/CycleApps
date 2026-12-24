@@ -7,9 +7,9 @@ import '../data/app_updater_service.dart';
 import '../data/auth_repository.dart';
 import '../data/day_repository.dart';
 import '../data/profile_repository.dart';
+import '../domain/couple_interaction.dart';
 import '../domain/cycle_predictor.dart';
 import '../domain/cycle_profile.dart';
-import '../domain/couple_interaction.dart';
 import '../domain/date_key.dart';
 import '../domain/day_entry.dart';
 import 'update_controller.dart';
@@ -36,17 +36,31 @@ final appUpdateControllerProvider =
 /// Di-override di test. Catatan: tidak otomatis berganti saat lewat tengah malam (cukup untuk MVP).
 final todayProvider = Provider<DateTime>((ref) => dateOnly(DateTime.now()));
 
-final authRepositoryProvider =
-    Provider<AuthRepository>((ref) => AuthRepository(ref.watch(firebaseAuthProvider)));
-final profileRepositoryProvider =
+/// Sumber waktu saat ini yang dapat di-override pada unit/widget test.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final Provider<AuthRepository> authRepositoryProvider = Provider<AuthRepository>((ref) {
+  return AuthRepository(
+    ref.watch(firebaseAuthProvider),
+    onSignOut: () async {
+      // Lepas cache state Riverpod yang terikat ke akun sebelumnya.
+      ref.invalidate(activeProfileIdProvider);
+      ref.invalidate(activeProfileProvider);
+      ref.invalidate(dayEntriesProvider);
+      ref.invalidate(coupleInteractionsProvider);
+    },
+  );
+});
+
+final Provider<ProfileRepository> profileRepositoryProvider =
     Provider<ProfileRepository>((ref) => ProfileRepository(ref.watch(firestoreProvider)));
-final dayRepositoryProvider =
+final Provider<DayRepository> dayRepositoryProvider =
     Provider<DayRepository>((ref) => DayRepository(ref.watch(firestoreProvider)));
 
-final authStateProvider =
+final StreamProvider<User?> authStateProvider =
     StreamProvider<User?>((ref) => ref.watch(authRepositoryProvider).authStateChanges());
 
-final activeProfileIdProvider = StreamProvider<String?>((ref) {
+final StreamProvider<String?> activeProfileIdProvider = StreamProvider<String?>((ref) {
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return Stream.value(null);
   return ref.watch(profileRepositoryProvider).watchActiveProfileId(user.uid);
@@ -58,20 +72,37 @@ final activeProfileProvider = StreamProvider<CycleProfile?>((ref) {
   return ref.watch(profileRepositoryProvider).watchProfile(id);
 });
 
+/// Memantau riwayat harian dalam jendela aktif 18 bulan terakhir (~550 hari)
+/// untuk menjaga biaya baca & memori tetap terukur.
 final dayEntriesProvider = StreamProvider<List<DayEntry>>((ref) {
   final id = ref.watch(activeProfileIdProvider).valueOrNull;
   if (id == null) return Stream.value(const <DayEntry>[]);
-  return ref.watch(dayRepositoryProvider).watchAll(id);
+  final today = ref.watch(todayProvider);
+  final sinceKey = dateKey(addDays(today, -550));
+  return ref.watch(dayRepositoryProvider).watchAll(id, sinceDateKey: sinceKey);
+});
+
+/// Peta O(1) `dateKey -> DayEntry` agar screen tidak melakukan scan linear / alokasi map di setiap `build()`.
+final dayEntriesByDateProvider = Provider<Map<String, DayEntry>>((ref) {
+  final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
+  return {for (final entry in entries) entry.date: entry};
 });
 
 final predictionProvider = Provider<CyclePrediction>((ref) {
   final entries = ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
-  final profile = ref.watch(activeProfileProvider).valueOrNull;
+  final defaults = ref.watch(
+    activeProfileProvider.select(
+      (async) => (
+        async.valueOrNull?.defaultCycleLength ?? 28,
+        async.valueOrNull?.defaultPeriodLength ?? 5,
+      ),
+    ),
+  );
   return CyclePredictor.predict(
     entries: entries,
     today: ref.watch(todayProvider),
-    defaultCycleLength: profile?.defaultCycleLength ?? 28,
-    defaultPeriodLength: profile?.defaultPeriodLength ?? 5,
+    defaultCycleLength: defaults.$1,
+    defaultPeriodLength: defaults.$2,
   );
 });
 

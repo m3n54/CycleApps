@@ -1,5 +1,3 @@
-export 'couple_care.dart' show CoupleCareCatalog;
-
 class CustomCoupleSticker {
   const CustomCoupleSticker({
     required this.id,
@@ -20,24 +18,12 @@ class CustomCoupleSticker {
         'isReply': isReply,
       };
 
-  factory CustomCoupleSticker.fromMap(Map<String, dynamic> map) => CustomCoupleSticker(
-        id: (map['id'] as String?) ?? '',
-        emoji: (map['emoji'] as String?) ?? '',
-        text: (map['text'] as String?) ?? '',
-        isReply: (map['isReply'] as bool?) ?? false,
-      );
-
-  CustomCoupleSticker copyWith({
-    String? id,
-    String? emoji,
-    String? text,
-    bool? isReply,
-  }) =>
+  factory CustomCoupleSticker.fromMap(Map<String, dynamic> map) =>
       CustomCoupleSticker(
-        id: id ?? this.id,
-        emoji: emoji ?? this.emoji,
-        text: text ?? this.text,
-        isReply: isReply ?? this.isReply,
+        id: map['id'] is String ? map['id'] as String : '',
+        emoji: map['emoji'] is String ? map['emoji'] as String : '',
+        text: map['text'] is String ? map['text'] as String : '',
+        isReply: map['isReply'] is bool ? map['isReply'] as bool : false,
       );
 
   @override
@@ -91,75 +77,54 @@ class CoupleInteraction {
         'customNote': customNote,
         'replyEmoji': replyEmoji,
         'replyText': replyText,
-        'repliedAt': repliedAt?.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
+        'repliedAt': repliedAt?.toUtc().toIso8601String(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
         'isRead': isRead,
       };
 
   factory CoupleInteraction.fromMap(String id, Map<String, dynamic> map) {
     return CoupleInteraction(
       id: id,
-      senderUid: (map['senderUid'] as String?) ?? '',
-      senderName: (map['senderName'] as String?) ?? '',
-      emoji: (map['emoji'] as String?) ?? '',
-      text: (map['text'] as String?) ?? '',
-      customNote: map['customNote'] as String?,
-      replyEmoji: map['replyEmoji'] as String?,
-      replyText: map['replyText'] as String?,
+      senderUid: map['senderUid'] is String ? map['senderUid'] as String : '',
+      senderName:
+          map['senderName'] is String ? map['senderName'] as String : '',
+      emoji: map['emoji'] is String ? map['emoji'] as String : '',
+      text: map['text'] is String ? map['text'] as String : '',
+      customNote:
+          map['customNote'] is String ? map['customNote'] as String : null,
+      replyEmoji:
+          map['replyEmoji'] is String ? map['replyEmoji'] as String : null,
+      replyText:
+          map['replyText'] is String ? map['replyText'] as String : null,
       repliedAt: _parseNullableDateTime(map['repliedAt']),
       createdAt: _parseDateTime(map['createdAt']),
-      isRead: (map['isRead'] as bool?) ?? false,
-    );
-  }
-
-  CoupleInteraction copyWith({
-    String? id,
-    String? senderUid,
-    String? senderName,
-    String? emoji,
-    String? text,
-    String? customNote,
-    String? replyEmoji,
-    String? replyText,
-    DateTime? repliedAt,
-    DateTime? createdAt,
-    bool? isRead,
-  }) {
-    return CoupleInteraction(
-      id: id ?? this.id,
-      senderUid: senderUid ?? this.senderUid,
-      senderName: senderName ?? this.senderName,
-      emoji: emoji ?? this.emoji,
-      text: text ?? this.text,
-      customNote: customNote ?? this.customNote,
-      replyEmoji: replyEmoji ?? this.replyEmoji,
-      replyText: replyText ?? this.replyText,
-      repliedAt: repliedAt ?? this.repliedAt,
-      createdAt: createdAt ?? this.createdAt,
-      isRead: isRead ?? this.isRead,
+      isRead: map['isRead'] is bool ? map['isRead'] as bool : false,
     );
   }
 
   static DateTime _parseDateTime(dynamic val) {
     if (val == null) return DateTime.now();
-    if (val is DateTime) return val;
-    if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
-    try {
-      return (val as dynamic).toDate() as DateTime;
-    } catch (_) {
-      return DateTime.now();
+    if (val is DateTime) return val.toLocal();
+    if (val is String) {
+      final parsed = DateTime.tryParse(val);
+      return parsed?.toLocal() ?? DateTime.now();
     }
+    try {
+      final dynamic dt = (val as dynamic).toDate();
+      if (dt is DateTime) return dt.toLocal();
+    } catch (_) {}
+    return DateTime.now();
   }
 
   static DateTime? _parseNullableDateTime(dynamic val) {
     if (val == null) return null;
-    if (val is DateTime) return val;
-    if (val is String) return DateTime.tryParse(val);
+    if (val is DateTime) return val.toLocal();
+    if (val is String) return DateTime.tryParse(val)?.toLocal();
     try {
-      return (val as dynamic).toDate() as DateTime;
-    } catch (_) {
-      return null;
-    }
+      final dynamic dt = (val as dynamic).toDate();
+      if (dt is DateTime) return dt.toLocal();
+    } catch (_) {}
+    return null;
   }
 
   @override

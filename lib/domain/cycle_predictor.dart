@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'cycle_phase.dart';
 import 'date_key.dart';
 import 'day_entry.dart';
@@ -7,6 +9,17 @@ class Period {
   final DateTime start;
   final DateTime end;
   int get length => daysBetween(start, end) + 1;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Period &&
+          runtimeType == other.runtimeType &&
+          start == other.start &&
+          end == other.end;
+
+  @override
+  int get hashCode => Object.hash(start, end);
 }
 
 class CyclePrediction {
@@ -41,7 +54,8 @@ class CyclePrediction {
 
   bool isFertile(DateTime d) => _within(d, fertileStart, fertileEnd);
 
-  bool isOvulation(DateTime d) => ovulationDay != null && daysBetween(ovulationDay!, d) == 0;
+  bool isOvulation(DateTime d) =>
+      ovulationDay != null && daysBetween(ovulationDay!, d) == 0;
 
   /// Positif = hari menuju haid berikutnya; negatif = terlambat; null = belum ada data.
   int? daysUntilNext(DateTime today) =>
@@ -53,20 +67,52 @@ class CyclePrediction {
     return diff >= 0 ? diff + 1 : null;
   }
 
+  /// Mengembalikan `null` jika belum ada catatan haid sama sekali.
+  CyclePhase? currentPhaseOrNull(DateTime today) {
+    if (periods.isEmpty) return null;
+    return currentPhase(today);
+  }
+
   CyclePhase currentPhase(DateTime today) {
-    if (periods.isNotEmpty && _within(today, periods.last.start, periods.last.end)) {
+    if (periods.isNotEmpty &&
+        _within(today, periods.last.start, periods.last.end)) {
       return CyclePhase.menstrual;
     }
     if (isFertile(today) || isOvulation(today)) {
       return CyclePhase.ovulation;
     }
     if (periods.isNotEmpty && fertileStart != null) {
-      if (daysBetween(periods.last.end, today) > 0 && daysBetween(today, fertileStart!) > 0) {
+      if (daysBetween(periods.last.end, today) > 0 &&
+          daysBetween(today, fertileStart!) > 0) {
         return CyclePhase.follicular;
       }
     }
     return CyclePhase.luteal;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CyclePrediction &&
+          runtimeType == other.runtimeType &&
+          listEquals(periods, other.periods) &&
+          avgCycleLength == other.avgCycleLength &&
+          avgPeriodLength == other.avgPeriodLength &&
+          nextPeriodStart == other.nextPeriodStart &&
+          ovulationDay == other.ovulationDay &&
+          fertileStart == other.fertileStart &&
+          fertileEnd == other.fertileEnd;
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(periods),
+        avgCycleLength,
+        avgPeriodLength,
+        nextPeriodStart,
+        ovulationDay,
+        fertileStart,
+        fertileEnd,
+      );
 }
 
 class CyclePredictor {
@@ -75,9 +121,21 @@ class CyclePredictor {
   static const maxCyclesUsed = 6;
   static const lutealDays = 14;
 
-  static List<Period> detectPeriods(Iterable<DayEntry> entries) {
-    final days = entries.where((e) => e.isPeriodDay).map((e) => parseDateKey(e.date)).toList()
-      ..sort();
+  static List<Period> detectPeriods(
+    Iterable<DayEntry> entries, {
+    DateTime? upTo,
+  }) {
+    final cutoff = upTo == null ? null : dateOnly(upTo);
+    final days = <DateTime>[];
+    for (final e in entries) {
+      if (!e.isPeriodDay) continue;
+      final parsed = tryParseDateKey(e.date);
+      if (parsed == null) continue;
+      if (cutoff != null && daysBetween(cutoff, parsed) > 0) continue;
+      days.add(parsed);
+    }
+    days.sort();
+
     final periods = <Period>[];
     for (final day in days) {
       if (periods.isNotEmpty && daysBetween(periods.last.end, day) <= 2) {
@@ -96,7 +154,7 @@ class CyclePredictor {
     int defaultCycleLength = 28,
     int defaultPeriodLength = 5,
   }) {
-    final periods = detectPeriods(entries);
+    final periods = detectPeriods(entries, upTo: today);
     if (periods.isEmpty) {
       return CyclePrediction(
         periods: const [],
@@ -106,11 +164,21 @@ class CyclePredictor {
     }
 
     final cycleLengths = <int>[
-      for (var i = 1; i < periods.length; i++) daysBetween(periods[i - 1].start, periods[i].start),
+      for (var i = 1; i < periods.length; i++)
+        daysBetween(periods[i - 1].start, periods[i].start),
     ].where((l) => l >= minCycle && l <= maxCycle).toList();
 
-    final avgCycle = cycleLengths.isEmpty ? defaultCycleLength : _avgLast(cycleLengths);
-    final avgPeriod = _avgLast(periods.map((p) => p.length).toList());
+    final avgCycle =
+        cycleLengths.isEmpty ? defaultCycleLength : _avgLast(cycleLengths);
+
+    // Jika baru ada 1 periode 1 hari yang masih berlangsung hari ini, jangan
+    // menurunkan avgPeriodLength menjadi 1 hari.
+    final isSingleOngoingFirstDay = periods.length == 1 &&
+        periods.single.length == 1 &&
+        daysBetween(periods.single.end, today) == 0;
+    final avgPeriod = isSingleOngoingFirstDay
+        ? defaultPeriodLength
+        : _avgLast(periods.map((p) => p.length).toList());
 
     final next = addDays(periods.last.start, avgCycle);
     final ovulation = addDays(next, -lutealDays);
@@ -126,7 +194,9 @@ class CyclePredictor {
   }
 
   static int _avgLast(List<int> values) {
-    final recent = values.length > maxCyclesUsed ? values.sublist(values.length - maxCyclesUsed) : values;
+    final recent = values.length > maxCyclesUsed
+        ? values.sublist(values.length - maxCyclesUsed)
+        : values;
     return (recent.reduce((a, b) => a + b) / recent.length).round();
   }
 }

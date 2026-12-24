@@ -123,5 +123,26 @@ void main() {
       expect(p.daysUntilNext(DateTime(2026, 1, 19)), 10);
       expect(p.daysUntilNext(DateTime(2026, 2, 2)), -4); // terlambat 4 hari
     });
+
+    test('ignores future period entries, malformed date keys, and preserves defaultPeriodLength on day 1 of ongoing first period', () {
+      final today = DateTime(2026, 10, 15);
+      final entries = [
+        const DayEntry(date: 'not-a-date', flow: FlowLevel.heavy),
+        const DayEntry(date: '2026-10-15', flow: FlowLevel.medium),
+        const DayEntry(date: '2026-11-20', flow: FlowLevel.heavy), // future date -> ignored
+      ];
+      final p = CyclePredictor.predict(
+        entries: entries,
+        today: today,
+        defaultPeriodLength: 5,
+      );
+      expect(p.periods.length, 1);
+      expect(p.periods.single.start, DateTime(2026, 10, 15));
+      expect(p.avgPeriodLength, 5);
+      expect(p.cycleDayNumber(today), 1);
+
+      final empty = CyclePredictor.predict(entries: const [], today: today);
+      expect(empty.currentPhaseOrNull(today), isNull);
+    });
   });
 }
