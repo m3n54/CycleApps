@@ -348,11 +348,21 @@ class ProfileRepository {
         'selectedMascot': mascot.name,
       });
 
+  Future<void> updatePartnerAvatar({
+    required String profileId,
+    required PartnerAvatar avatar,
+  }) =>
+      _profile(profileId).update({
+        'partnerAvatar': avatar.name,
+      });
+
   Future<void> updateCoupleMetadata({
     required String profileId,
     String? name,
     String? partnerName,
     DateTime? anniversaryDate,
+    MascotCharacter? selectedMascot,
+    PartnerAvatar? partnerAvatar,
   }) {
     final updates = <String, dynamic>{};
     if (name != null) {
@@ -363,6 +373,12 @@ class ProfileRepository {
     }
     if (anniversaryDate != null) {
       updates['anniversaryDate'] = dateKey(anniversaryDate);
+    }
+    if (selectedMascot != null) {
+      updates['selectedMascot'] = selectedMascot.name;
+    }
+    if (partnerAvatar != null) {
+      updates['partnerAvatar'] = partnerAvatar.name;
     }
     if (updates.isEmpty) return Future.value();
     return _profile(profileId).update(updates);

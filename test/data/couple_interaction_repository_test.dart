@@ -105,19 +105,28 @@ void main() {
     expect(updatedList.last.text, 'Pesan 1');
   });
 
-  test('updateMascot and updateCoupleMetadata persist to profile document', () async {
+  test('updateMascot, updatePartnerAvatar, and updateCoupleMetadata persist to profile document', () async {
     await repo.updateMascot(
       profileId: 'p1',
-      mascot: MascotCharacter.babyDino,
+      mascot: MascotCharacter.sunnyBlonde,
+    );
+    await repo.updatePartnerAvatar(
+      profileId: 'p1',
+      avatar: PartnerAvatar.mochaCurly,
     );
     await repo.updateCoupleMetadata(
       profileId: 'p1',
+      name: 'Nata Cantik',
       partnerName: 'Menza Sayang',
       anniversaryDate: DateTime(2024, 5, 10),
+      selectedMascot: MascotCharacter.twinBraids,
+      partnerAvatar: PartnerAvatar.glassesNeat,
     );
 
     final doc = await db.doc('profiles/p1').get();
-    expect(doc.data()?['selectedMascot'], 'babyDino');
+    expect(doc.data()?['name'], 'Nata Cantik');
+    expect(doc.data()?['selectedMascot'], 'twinBraids');
+    expect(doc.data()?['partnerAvatar'], 'glassesNeat');
     expect(doc.data()?['partnerName'], 'Menza Sayang');
     expect(doc.data()?['anniversaryDate'], '2024-05-10');
   });

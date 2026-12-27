@@ -247,3 +247,17 @@ test('app_config is publicly readable and not writable by clients', async () => 
   await assertSucceeds(getDoc(doc(as('bob'), 'app_config/version')));
   await assertFails(setDoc(doc(as('bob'), 'app_config/version'), { versionCode: 99 }));
 });
+
+test('members can update valid selectedMascot and partnerAvatar and invalid values fail', async () => {
+  const db = as('alice');
+  await assertSucceeds(updateDoc(doc(db, 'profiles/p1'), {
+    selectedMascot: 'peachBob',
+    partnerAvatar: 'mochaCurly',
+  }));
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), {
+    partnerAvatar: 12345,
+  }));
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), {
+    partnerAvatar: 'x'.repeat(41),
+  }));
+});

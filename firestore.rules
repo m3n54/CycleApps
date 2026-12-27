@@ -40,6 +40,7 @@ service cloud.firestore {
           && (!('defaultPeriodLength' in data) || (data.defaultPeriodLength is int && data.defaultPeriodLength >= 1 && data.defaultPeriodLength <= 15))
           && (!('customStickers' in data) || (data.customStickers is list && data.customStickers.size() <= 50))
           && (!('selectedMascot' in data) || (data.selectedMascot is string && data.selectedMascot.size() <= 40))
+          && (!('partnerAvatar' in data) || (data.partnerAvatar is string && data.partnerAvatar.size() <= 40))
           && (!('anniversaryDate' in data) || data.anniversaryDate == null || (data.anniversaryDate is string && data.anniversaryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && (!('activeSignal' in data) || data.activeSignal == null || (data.activeSignal is string && data.activeSignal.size() <= 40))
           && (!('signalReaction' in data) || data.signalReaction == null || (data.signalReaction is string && data.signalReaction.size() <= 40));
@@ -95,6 +96,7 @@ service cloud.firestore {
             'customStickers',
             'lastInteraction',
             'selectedMascot',
+            'partnerAvatar',
             'anniversaryDate'
           ])
           && validProfileFields(request.resource.data))
