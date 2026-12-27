@@ -5,7 +5,7 @@ import '../../../domain/couple_streak_calculator.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
-
+import '../../common/widgets/avatar_3d_view.dart';
 import 'couple_profile_edit_dialog.dart';
 class LoveHeaderBadge extends ConsumerStatefulWidget {
   const LoveHeaderBadge({
@@ -66,23 +66,22 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
         : (widget.profile.name.trim().isNotEmpty
             ? widget.profile.name.trim()
             : 'Pasangan');
-    final partnerInitial = partnerDisplayName.isNotEmpty
-        ? partnerDisplayName.characters.first.toUpperCase()
-        : 'P';
 
     final myDisplayName = isOwner
         ? (widget.profile.name.trim().isNotEmpty ? widget.profile.name : 'Kamu')
         : (widget.profile.partnerName.trim().isNotEmpty
             ? widget.profile.partnerName
             : 'Kamu');
-    final myInitial = switch (user?.displayName?.trim()) {
-      final name? when name.isNotEmpty => name.characters.first.toUpperCase(),
-      _ when isOwner && widget.profile.name.trim().isNotEmpty =>
-        widget.profile.name.trim().characters.first.toUpperCase(),
-      _ when !isOwner && widget.profile.partnerName.trim().isNotEmpty =>
-        widget.profile.partnerName.trim().characters.first.toUpperCase(),
-      _ => isOwner ? 'K' : 'A',
-    };
+
+    final femaleAsset = widget.profile.selectedMascot.profileAssetPath;
+    final femaleEmoji = widget.profile.selectedMascot.emoji;
+    final maleAsset = widget.profile.partnerAvatar.assetPath;
+    final maleEmoji = widget.profile.partnerAvatar.emoji;
+
+    final myAsset = isOwner ? femaleAsset : maleAsset;
+    final myEmoji = isOwner ? femaleEmoji : maleEmoji;
+    final partnerAsset = isOwner ? maleAsset : femaleAsset;
+    final partnerEmoji = isOwner ? maleEmoji : femaleEmoji;
 
     final daysTogether = CoupleStreakCalculator.daysTogether(
       anniversaryDate: widget.profile.anniversaryDate,
@@ -119,9 +118,11 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
             children: [
               // User Avatar
               _buildAvatar(
+                context: context,
                 label: myDisplayName,
-                initial: myInitial,
-                color: CycleColors.primary,
+                assetPath: myAsset,
+                fallbackEmoji: myEmoji,
+                color: isOwner ? CycleColors.primary : CycleColors.secondary,
               ),
 
               // Animated connector
@@ -176,9 +177,11 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
 
               // Partner Avatar
               _buildAvatar(
+                context: context,
                 label: partnerDisplayName,
-                initial: partnerInitial,
-                color: CycleColors.secondary,
+                assetPath: partnerAsset,
+                fallbackEmoji: partnerEmoji,
+                color: isOwner ? CycleColors.secondary : CycleColors.primary,
               ),
             ],
           ),
@@ -282,39 +285,44 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
   }
 
   Widget _buildAvatar({
+    required BuildContext context,
     required String label,
-    required String initial,
+    required String assetPath,
+    required String fallbackEmoji,
     required Color color,
   }) {
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: color.withValues(alpha: 0.15),
-          child: Text(
-            initial,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: color,
+    return InkWell(
+      onTap: () => _openCoupleMetadataDialog(context),
+      borderRadius: BorderRadius.circular(28),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          children: [
+            Avatar3DView(
+              assetPath: assetPath,
+              fallbackEmoji: fallbackEmoji,
+              accentColor: color,
+              size: 54,
+              isCircular: true,
+              semanticsLabel: 'Avatar $label',
             ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 80),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 86),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
             ),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

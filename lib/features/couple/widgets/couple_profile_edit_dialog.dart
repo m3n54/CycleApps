@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/app_error.dart';
+import '../../../domain/cycle_mascot.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
+import '../../common/widgets/avatar_3d_view.dart';
 
 class CoupleProfileEditDialog extends ConsumerStatefulWidget {
   const CoupleProfileEditDialog({
@@ -30,6 +32,8 @@ class _CoupleProfileEditDialogState
     extends ConsumerState<CoupleProfileEditDialog> {
   late final TextEditingController _cewekNameController;
   late final TextEditingController _cowokNameController;
+  late MascotCharacter _selectedFemaleAvatar;
+  late PartnerAvatar _selectedMaleAvatar;
   DateTime? _selectedDate;
   bool _isSaving = false;
 
@@ -39,6 +43,8 @@ class _CoupleProfileEditDialogState
     _cewekNameController = TextEditingController(text: widget.profile.name);
     _cowokNameController =
         TextEditingController(text: widget.profile.partnerName);
+    _selectedFemaleAvatar = widget.profile.selectedMascot;
+    _selectedMaleAvatar = widget.profile.partnerAvatar;
     _selectedDate = widget.profile.anniversaryDate;
   }
 
@@ -67,6 +73,8 @@ class _CoupleProfileEditDialogState
             name: cewekName,
             partnerName: cowokName,
             anniversaryDate: _selectedDate,
+            selectedMascot: _selectedFemaleAvatar,
+            partnerAvatar: _selectedMaleAvatar,
           );
       if (mounted) {
         Navigator.of(context).pop();
@@ -147,6 +155,17 @@ class _CoupleProfileEditDialogState
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
+            const SizedBox(height: 8),
+            _buildAvatarPickerRow<MascotCharacter>(
+              items: MascotCharacter.values,
+              selected: _selectedFemaleAvatar,
+              keyName: (item) => 'female_avatar_option_${item.name}',
+              assetPath: (item) => item.profileAssetPath,
+              emoji: (item) => item.emoji,
+              label: (item) => item.displayName,
+              accentColor: (item) => Color(item.accentColorValue),
+              onSelected: (item) => setState(() => _selectedFemaleAvatar = item),
+            ),
             const SizedBox(height: 14),
 
             // Cowok / Partner Name
@@ -170,6 +189,17 @@ class _CoupleProfileEditDialogState
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
+            ),
+            const SizedBox(height: 8),
+            _buildAvatarPickerRow<PartnerAvatar>(
+              items: PartnerAvatar.values,
+              selected: _selectedMaleAvatar,
+              keyName: (item) => 'male_avatar_option_${item.name}',
+              assetPath: (item) => item.assetPath,
+              emoji: (item) => item.emoji,
+              label: (item) => item.displayName,
+              accentColor: (item) => Color(item.accentColorValue),
+              onSelected: (item) => setState(() => _selectedMaleAvatar = item),
             ),
             const SizedBox(height: 14),
 
@@ -244,6 +274,72 @@ class _CoupleProfileEditDialogState
                 )
               : const Text('Simpan'),
         ),
+      ],
+    );
+  }
+
+  Widget _buildAvatarPickerRow<T>({
+    required List<T> items,
+    required T selected,
+    required String Function(T) keyName,
+    required String Function(T) assetPath,
+    required String Function(T) emoji,
+    required String Function(T) label,
+    required Color Function(T) accentColor,
+    required ValueChanged<T> onSelected,
+  }) {
+    return Row(
+      children: [
+        for (final item in items)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: InkWell(
+                key: Key(keyName(item)),
+                onTap: () => onSelected(item),
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: item == selected
+                        ? accentColor(item).withValues(alpha: 0.14)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: item == selected
+                          ? accentColor(item)
+                          : Colors.grey.withValues(alpha: 0.25),
+                      width: item == selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Avatar3DView(
+                        assetPath: assetPath(item),
+                        fallbackEmoji: emoji(item),
+                        accentColor: accentColor(item),
+                        size: 40,
+                        isCircular: true,
+                        showRing: item == selected,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        label(item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: item == selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

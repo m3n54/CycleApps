@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/domain/couple_interaction.dart';
+import 'package:siklus/domain/cycle_mascot.dart';
 import 'package:siklus/domain/cycle_profile.dart';
+import 'package:siklus/features/common/widgets/avatar_3d_view.dart';
 import 'package:siklus/features/couple/couple_space_screen.dart';
 import 'package:siklus/features/couple/widgets/add_custom_sticker_dialog.dart';
 import 'package:siklus/features/couple/widgets/care_sticker_tray.dart';
@@ -576,5 +578,55 @@ void main() {
 
     final profileDoc = await db.doc('profiles/p1').get();
     expect(profileDoc.data()?['partnerName'], 'Menza');
+  });
+
+  testWidgets('LoveHeaderBadge renders 3D female and male avatars and dialog updates both avatars', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          todayProvider.overrideWithValue(DateTime(2026, 10, 29)),
+          firebaseAuthProvider.overrideWithValue(auth),
+          firestoreProvider.overrideWithValue(db),
+          activeProfileIdProvider.overrideWith((ref) => Stream.value('p1')),
+          activeProfileProvider.overrideWith(
+            (ref) => Stream.value(
+              const CycleProfile(
+                id: 'p1',
+                name: 'Nata',
+                partnerName: 'Menza',
+                ownerUid: 'u1',
+                memberUids: ['u1', 'u2'],
+                selectedMascot: MascotCharacter.peachBob,
+                partnerAvatar: PartnerAvatar.skyBangs,
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: CycleTheme.lightTheme,
+          home: const CoupleSpaceScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Avatar3DView), findsNWidgets(2));
+
+    await tester.tap(find.byType(Avatar3DView).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('female_avatar_option_twinBraids')), findsOneWidget);
+    expect(find.byKey(const Key('male_avatar_option_mochaCurly')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('female_avatar_option_twinBraids')));
+    await tester.tap(find.byKey(const Key('male_avatar_option_mochaCurly')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('saveCoupleMetadataBtn')));
+    await tester.pumpAndSettle();
+
+    final profileDoc = await db.doc('profiles/p1').get();
+    expect(profileDoc.data()?['selectedMascot'], 'twinBraids');
+    expect(profileDoc.data()?['partnerAvatar'], 'mochaCurly');
   });
 }
