@@ -14,7 +14,8 @@ void main() {
       expect(direct.defaultCycleLength, 28);
       expect(direct.defaultPeriodLength, 5);
       expect(direct.partnerName, '');
-      expect(direct.selectedMascot, MascotCharacter.mochiKitten);
+      expect(direct.selectedMascot, MascotCharacter.peachBob);
+      expect(direct.partnerAvatar, PartnerAvatar.skyBangs);
       expect(direct.anniversaryDate, isNull);
 
       final profile = CycleProfile.fromMap('p1', {
@@ -25,6 +26,7 @@ void main() {
         'defaultCycleLength': 30,
         'defaultPeriodLength': 6,
         'selectedMascot': 'babyDino',
+        'partnerAvatar': 'beanieChill',
         'anniversaryDate': '2024-05-20',
       });
 
@@ -35,7 +37,8 @@ void main() {
       expect(profile.partnerName, 'Love');
       expect(profile.defaultCycleLength, 30);
       expect(profile.defaultPeriodLength, 6);
-      expect(profile.selectedMascot, MascotCharacter.babyDino);
+      expect(profile.selectedMascot, MascotCharacter.sunnyBlonde);
+      expect(profile.partnerAvatar, PartnerAvatar.beanieChill);
       expect(profile.anniversaryDate, DateTime(2024, 5, 20));
     });
 
@@ -51,11 +54,12 @@ void main() {
       expect(profile.partnerName, '');
       expect(profile.defaultCycleLength, 28);
       expect(profile.defaultPeriodLength, 5);
-      expect(profile.selectedMascot, MascotCharacter.mochiKitten);
+      expect(profile.selectedMascot, MascotCharacter.peachBob);
+      expect(profile.partnerAvatar, PartnerAvatar.skyBangs);
       expect(profile.anniversaryDate, isNull);
     });
 
-    test('copyWith updates new fields properly', () {
+    test('copyWith and equality cover selectedMascot and partnerAvatar', () {
       const base = CycleProfile(
         id: 'p3',
         ownerUid: 'u3',
@@ -64,12 +68,16 @@ void main() {
       );
       final updated = base.copyWith(
         partnerName: 'Dear',
-        selectedMascot: MascotCharacter.chibiGirl,
+        selectedMascot: MascotCharacter.twinBraids,
+        partnerAvatar: PartnerAvatar.mochaCurly,
         anniversaryDate: DateTime(2023, 1, 1),
       );
       expect(updated.partnerName, 'Dear');
-      expect(updated.selectedMascot, MascotCharacter.chibiGirl);
+      expect(updated.selectedMascot, MascotCharacter.twinBraids);
+      expect(updated.partnerAvatar, PartnerAvatar.mochaCurly);
       expect(updated.anniversaryDate, DateTime(2023, 1, 1));
+      expect(updated == base, isFalse);
+      expect(updated == updated.copyWith(), isTrue);
     });
   });
 }

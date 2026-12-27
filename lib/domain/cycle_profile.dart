@@ -18,7 +18,8 @@ class CycleProfile {
     this.signalReaction,
     this.customStickers = const [],
     this.lastInteraction,
-    this.selectedMascot = MascotCharacter.mochiKitten,
+    this.selectedMascot = MascotCharacter.peachBob,
+    this.partnerAvatar = PartnerAvatar.skyBangs,
     this.anniversaryDate,
   });
 
@@ -34,6 +35,7 @@ class CycleProfile {
   final List<CustomCoupleSticker> customStickers;
   final Map<String, dynamic>? lastInteraction;
   final MascotCharacter selectedMascot;
+  final PartnerAvatar partnerAvatar;
   final DateTime? anniversaryDate;
 
   bool isOwner(String? uid) => uid != null && uid == ownerUid;
@@ -53,6 +55,7 @@ class CycleProfile {
     List<CustomCoupleSticker>? customStickers,
     Map<String, dynamic>? lastInteraction,
     MascotCharacter? selectedMascot,
+    PartnerAvatar? partnerAvatar,
     DateTime? anniversaryDate,
   }) =>
       CycleProfile(
@@ -68,6 +71,7 @@ class CycleProfile {
         customStickers: customStickers ?? this.customStickers,
         lastInteraction: lastInteraction ?? this.lastInteraction,
         selectedMascot: selectedMascot ?? this.selectedMascot,
+        partnerAvatar: partnerAvatar ?? this.partnerAvatar,
         anniversaryDate: anniversaryDate ?? this.anniversaryDate,
       );
 
@@ -126,9 +130,8 @@ class CycleProfile {
           enumOrNull(PartnerReaction.values, map['signalReaction']),
       customStickers: customStickers,
       lastInteraction: lastInteraction,
-      selectedMascot:
-          enumOrNull(MascotCharacter.values, map['selectedMascot']) ??
-              MascotCharacter.mochiKitten,
+      selectedMascot: MascotCharacter.fromStorageKey(map['selectedMascot']),
+      partnerAvatar: PartnerAvatar.fromStorageKey(map['partnerAvatar']),
       anniversaryDate: parsedAnniversary,
     );
   }
@@ -150,6 +153,7 @@ class CycleProfile {
           listEquals(customStickers, other.customStickers) &&
           mapEquals(lastInteraction, other.lastInteraction) &&
           selectedMascot == other.selectedMascot &&
+          partnerAvatar == other.partnerAvatar &&
           anniversaryDate == other.anniversaryDate;
 
   @override
@@ -165,6 +169,7 @@ class CycleProfile {
         signalReaction,
         Object.hashAll(customStickers),
         selectedMascot,
+        partnerAvatar,
         anniversaryDate,
       );
 }

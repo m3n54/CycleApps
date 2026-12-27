@@ -2,36 +2,110 @@ import 'cycle_phase.dart';
 import 'day_entry.dart';
 
 enum MascotCharacter {
-  mochiKitten(
-    emoji: '🐱',
-    displayName: 'Mochi Kitten',
-    tagline: 'Kucing mochi manja & suka dipeluk',
+  peachBob(
+    emoji: '🧡',
+    displayName: 'Mika',
+    tagline: 'Bob peach hangat & penuh semangat',
+    accentColorValue: 0xFF8B5CF6,
   ),
-  fluffyBunny(
-    emoji: '🐰',
-    displayName: 'Fluffy Bunny',
-    tagline: 'Kelinci lembut penuh perhatian',
+  lilacWave(
+    emoji: '💜',
+    displayName: 'Luna',
+    tagline: 'Rambut lilac lembut & ceria',
+    accentColorValue: 0xFFA855F7,
   ),
-  babyDino(
-    emoji: '🦕',
-    displayName: 'Baby Dino',
-    tagline: 'Dino mungil ceria penjaga mood',
+  sunnyBlonde(
+    emoji: '✨',
+    displayName: 'Chloe',
+    tagline: 'Pirang manis & hangat menemani',
+    accentColorValue: 0xFFF59E0B,
   ),
-  chibiGirl(
-    emoji: '👧',
-    displayName: 'Chibi Girl',
-    tagline: 'Sahabat ekspresif cerminan hatimu',
+  twinBraids(
+    emoji: '🌸',
+    displayName: 'Sora',
+    tagline: 'Kepang dua imut & ekspresif',
+    accentColorValue: 0xFFF43F5E,
   );
 
   const MascotCharacter({
     required this.emoji,
     required this.displayName,
     required this.tagline,
+    required this.accentColorValue,
   });
 
   final String emoji;
   final String displayName;
   final String tagline;
+  final int accentColorValue;
+
+  String assetPath(MascotMoodState mood) =>
+      'assets/avatars/female/${name}_${mood.name}.webp';
+
+  String get profileAssetPath => assetPath(MascotMoodState.sparklingHappy);
+
+  static MascotCharacter fromStorageKey(Object? raw) {
+    if (raw is! String) return MascotCharacter.peachBob;
+    return switch (raw) {
+      'peachBob' || 'mochiKitten' => MascotCharacter.peachBob,
+      'lilacWave' || 'fluffyBunny' => MascotCharacter.lilacWave,
+      'sunnyBlonde' || 'babyDino' => MascotCharacter.sunnyBlonde,
+      'twinBraids' || 'chibiGirl' => MascotCharacter.twinBraids,
+      _ => MascotCharacter.peachBob,
+    };
+  }
+}
+
+enum PartnerAvatar {
+  skyBangs(
+    emoji: '💙',
+    displayName: 'Leo',
+    tagline: 'Kalem, rapi & selalu perhatian',
+    accentColorValue: 0xFF3B82F6,
+  ),
+  mochaCurly(
+    emoji: '🌿',
+    displayName: 'Kai',
+    tagline: 'Rambut ikal santai & hangat',
+    accentColorValue: 0xFF10B981,
+  ),
+  glassesNeat(
+    emoji: '🤓',
+    displayName: 'Raka',
+    tagline: 'Berkacamata ramah & penyabar',
+    accentColorValue: 0xFFD97706,
+  ),
+  beanieChill(
+    emoji: '🧢',
+    displayName: 'Bima',
+    tagline: 'Gaya beanie santai & siap jaga',
+    accentColorValue: 0xFF6366F1,
+  );
+
+  const PartnerAvatar({
+    required this.emoji,
+    required this.displayName,
+    required this.tagline,
+    required this.accentColorValue,
+  });
+
+  final String emoji;
+  final String displayName;
+  final String tagline;
+  final int accentColorValue;
+
+  String get assetPath => 'assets/avatars/male/$name.webp';
+
+  static PartnerAvatar fromStorageKey(Object? raw) {
+    if (raw is! String) return PartnerAvatar.skyBangs;
+    return switch (raw) {
+      'skyBangs' => PartnerAvatar.skyBangs,
+      'mochaCurly' => PartnerAvatar.mochaCurly,
+      'glassesNeat' => PartnerAvatar.glassesNeat,
+      'beanieChill' => PartnerAvatar.beanieChill,
+      _ => PartnerAvatar.skyBangs,
+    };
+  }
 }
 
 enum MascotMoodState {

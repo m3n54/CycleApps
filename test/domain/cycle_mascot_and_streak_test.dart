@@ -164,19 +164,64 @@ void main() {
     });
   });
 
+  group('MascotCharacter and PartnerAvatar storage keys & asset paths', () {
+    test('maps current and legacy mascot keys safely to 3D female presets', () {
+      expect(MascotCharacter.fromStorageKey('peachBob'), MascotCharacter.peachBob);
+      expect(MascotCharacter.fromStorageKey('lilacWave'), MascotCharacter.lilacWave);
+      expect(MascotCharacter.fromStorageKey('sunnyBlonde'), MascotCharacter.sunnyBlonde);
+      expect(MascotCharacter.fromStorageKey('twinBraids'), MascotCharacter.twinBraids);
+
+      // Legacy 2D animal keys
+      expect(MascotCharacter.fromStorageKey('mochiKitten'), MascotCharacter.peachBob);
+      expect(MascotCharacter.fromStorageKey('fluffyBunny'), MascotCharacter.lilacWave);
+      expect(MascotCharacter.fromStorageKey('babyDino'), MascotCharacter.sunnyBlonde);
+      expect(MascotCharacter.fromStorageKey('chibiGirl'), MascotCharacter.twinBraids);
+
+      // Fallback on null or unknown
+      expect(MascotCharacter.fromStorageKey(null), MascotCharacter.peachBob);
+      expect(MascotCharacter.fromStorageKey('unknown'), MascotCharacter.peachBob);
+    });
+
+    test('resolves partner avatar storage keys with safe fallback', () {
+      expect(PartnerAvatar.fromStorageKey('skyBangs'), PartnerAvatar.skyBangs);
+      expect(PartnerAvatar.fromStorageKey('mochaCurly'), PartnerAvatar.mochaCurly);
+      expect(PartnerAvatar.fromStorageKey('glassesNeat'), PartnerAvatar.glassesNeat);
+      expect(PartnerAvatar.fromStorageKey('beanieChill'), PartnerAvatar.beanieChill);
+      expect(PartnerAvatar.fromStorageKey(null), PartnerAvatar.skyBangs);
+      expect(PartnerAvatar.fromStorageKey('invalid'), PartnerAvatar.skyBangs);
+    });
+
+    test('generates deterministic WebP asset paths for all characters and moods', () {
+      expect(
+        MascotCharacter.peachBob.assetPath(MascotMoodState.comfyRest),
+        'assets/avatars/female/peachBob_comfyRest.webp',
+      );
+      expect(
+        MascotCharacter.sunnyBlonde.profileAssetPath,
+        'assets/avatars/female/sunnyBlonde_sparklingHappy.webp',
+      );
+      expect(
+        PartnerAvatar.mochaCurly.assetPath,
+        'assets/avatars/male/mochaCurly.webp',
+      );
+    });
+  });
+
   group('CycleProfile new fields serialization', () {
-    test('parses selectedMascot, partnerName, and anniversaryDate from map', () {
+    test('parses selectedMascot (including legacy), partnerAvatar, partnerName, and anniversaryDate', () {
       final profile = CycleProfile.fromMap('p1', {
         'ownerUid': 'u1',
         'memberUids': ['u1', 'u2'],
         'name': 'Nata',
         'partnerName': 'Menza',
         'selectedMascot': 'fluffyBunny',
+        'partnerAvatar': 'glassesNeat',
         'anniversaryDate': '2025-02-14',
       });
 
       expect(profile.partnerName, 'Menza');
-      expect(profile.selectedMascot, MascotCharacter.fluffyBunny);
+      expect(profile.selectedMascot, MascotCharacter.lilacWave);
+      expect(profile.partnerAvatar, PartnerAvatar.glassesNeat);
       expect(profile.anniversaryDate, DateTime(2025, 2, 14));
     });
   });
