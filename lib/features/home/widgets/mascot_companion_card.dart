@@ -4,6 +4,7 @@ import '../../../domain/cycle_mascot.dart';
 import '../../../domain/cycle_phase.dart';
 import '../../../domain/day_entry.dart';
 import '../../../theme/cycle_theme.dart';
+import '../../common/widgets/avatar_3d_view.dart';
 
 class MascotCompanionCard extends StatefulWidget {
   const MascotCompanionCard({
@@ -28,19 +29,32 @@ class MascotCompanionCard extends StatefulWidget {
 }
 
 class _MascotCompanionCardState extends State<MascotCompanionCard>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   int _quoteIndex = 0;
   late final AnimationController _floatController;
+  late final AnimationController _bounceController;
+  late final Animation<double> _bounceScale;
+  bool _isTestEnv = false;
 
   @override
   void initState() {
     super.initState();
+    _isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains('Test');
     _floatController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 2000),
     );
-    final bindingName = WidgetsBinding.instance.runtimeType.toString();
-    if (!bindingName.contains('Test')) {
+    _bounceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _bounceScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.93), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 0.93, end: 1.05), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 1.05, end: 1.0), weight: 30),
+    ]).animate(CurvedAnimation(parent: _bounceController, curve: Curves.easeOut));
+
+    if (!_isTestEnv) {
       _floatController.repeat(reverse: true);
     }
   }
@@ -48,6 +62,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
   @override
   void dispose() {
     _floatController.dispose();
+    _bounceController.dispose();
     super.dispose();
   }
 
@@ -55,6 +70,9 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
     setState(() {
       _quoteIndex++;
     });
+    if (!_isTestEnv) {
+      _bounceController.forward(from: 0);
+    }
   }
 
   Future<void> _openMascotPicker(BuildContext context) async {
@@ -66,53 +84,48 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       ),
       builder: (sheetCtx) {
         final theme = Theme.of(sheetCtx);
+        final isDark = theme.brightness == Brightness.dark;
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Pilih Maskot Pendamping ✨',
+                    'Pilih Avatar 3D Pendamping ✨',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Karakter pilihanmu akan tampil di Beranda kalian berdua dan berekspresi sesuai fase siklus.',
+                    'Avatar pilihanmu tampil di Beranda (berubah ekspresi sesuai fase siklus) sekaligus jadi foto profil di Ruang Pasangan.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  for (final item in MascotCharacter.values)
-                    ListTile(
-                      key: Key('mascot_option_${item.name}'),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                      leading: CircleAvatar(
-                        radius: 22,
-                        backgroundColor: CycleColors.primary.withValues(alpha: 0.12),
-                        child: Text(item.emoji, style: const TextStyle(fontSize: 22)),
-                      ),
-                      title: Text(
-                        item.displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        item.tagline,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: item == widget.character
-                          ? const Icon(Icons.check_circle_rounded, color: CycleColors.primary)
-                          : null,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      onTap: () => Navigator.of(sheetCtx).pop(item),
+                  const SizedBox(height: 16),
+                  GridView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 170,
                     ),
+                    children: [
+                      for (final item in MascotCharacter.values)
+                        _MascotPickerTile(
+                          character: item,
+                          isSelected: item == widget.character,
+                          isDark: isDark,
+                          onTap: () => Navigator.of(sheetCtx).pop(item),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -142,6 +155,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       partnerName: widget.partnerName,
     );
     final activeQuote = messages[_quoteIndex % messages.length];
+    final accentColor = Color(widget.character.accentColorValue);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -150,18 +164,18 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
           colors: isDark
               ? [
                   CycleColors.surfaceDark,
-                  CycleColors.primary.withValues(alpha: 0.14),
+                  accentColor.withValues(alpha: 0.16),
                 ]
               : [
                   Colors.white,
-                  CycleColors.secondary.withValues(alpha: 0.16),
+                  accentColor.withValues(alpha: 0.12),
                 ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: CycleColors.primary.withValues(alpha: isDark ? 0.3 : 0.2),
+          color: accentColor.withValues(alpha: isDark ? 0.32 : 0.22),
         ),
       ),
       child: Column(
@@ -223,22 +237,40 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                 children: [
                   RepaintBoundary(
                     child: AnimatedBuilder(
-                      animation: _floatController,
+                      animation: Listenable.merge([_floatController, _bounceController]),
                       builder: (context, child) {
-                        final dy = (_floatController.value - 0.5) * 6.0;
+                        final dy = _isTestEnv
+                            ? 0.0
+                            : (Curves.easeInOut.transform(_floatController.value) - 0.5) * 8.0;
                         return Transform.translate(
                           offset: Offset(0, dy),
-                          child: child,
+                          child: Transform.scale(
+                            scale: _bounceScale.value,
+                            child: child,
+                          ),
                         );
                       },
-                      child: SizedBox(
-                        width: 68,
-                        height: 68,
-                        child: CustomPaint(
-                          painter: _MascotVectorPainter(
-                            character: widget.character,
-                            moodState: moodState,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        switchInCurve: Curves.easeOutBack,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
+                            child: child,
                           ),
+                        ),
+                        child: Avatar3DView(
+                          key: ValueKey('${widget.character.name}_${moodState.name}'),
+                          assetPath: widget.character.assetPath(moodState),
+                          fallbackEmoji: widget.character.emoji,
+                          accentColor: accentColor,
+                          size: 96,
+                          isCircular: false,
+                          badgeEmoji: moodState.badgeEmoji,
+                          semanticsLabel:
+                              'Avatar ${widget.character.displayName} ${moodState.statusLabel}',
                         ),
                       ),
                     ),
@@ -250,10 +282,10 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                       decoration: BoxDecoration(
                         color: isDark
                             ? Colors.black.withValues(alpha: 0.25)
-                            : Colors.white.withValues(alpha: 0.9),
+                            : Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: CycleColors.primary.withValues(alpha: 0.18),
+                          color: accentColor.withValues(alpha: 0.2),
                         ),
                       ),
                       child: Column(
@@ -268,7 +300,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Ketuk maskot untuk sapaan lainnya 💬',
+                            'Ketuk avatar untuk sapaan lainnya 💬',
                             style: TextStyle(
                               fontSize: 10.5,
                               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
@@ -288,147 +320,81 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
   }
 }
 
-class _MascotVectorPainter extends CustomPainter {
-  const _MascotVectorPainter({
+class _MascotPickerTile extends StatelessWidget {
+  const _MascotPickerTile({
     required this.character,
-    required this.moodState,
+    required this.isSelected,
+    required this.isDark,
+    required this.onTap,
   });
 
   final MascotCharacter character;
-  final MascotMoodState moodState;
+  final bool isSelected;
+  final bool isDark;
+  final VoidCallback onTap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2 + 4);
-    final radius = size.width * 0.34;
-
-    final bodyColor = switch (character) {
-      MascotCharacter.mochiKitten => const Color(0xFFFFF1F5),
-      MascotCharacter.fluffyBunny => const Color(0xFFFDF2F8),
-      MascotCharacter.babyDino => const Color(0xFFECFDF5),
-      MascotCharacter.chibiGirl => const Color(0xFFFFF7ED),
-    };
-
-    final accentColor = switch (character) {
-      MascotCharacter.mochiKitten => CycleColors.primary,
-      MascotCharacter.fluffyBunny => CycleColors.secondary,
-      MascotCharacter.babyDino => const Color(0xFF10B981),
-      MascotCharacter.chibiGirl => const Color(0xFFF43F5E),
-    };
-
-    final earPaint = Paint()..color = accentColor.withValues(alpha: 0.35);
-    final bodyPaint = Paint()..color = bodyColor;
-    final outlinePaint = Paint()
-      ..color = accentColor.withValues(alpha: 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-
-    // Ears / Horns / Hair buns based on character
-    if (character == MascotCharacter.fluffyBunny) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(center.dx - 11, center.dy - radius - 8),
-          width: 10,
-          height: 22,
+  Widget build(BuildContext context) {
+    final accent = Color(character.accentColorValue);
+    return InkWell(
+      key: Key('mascot_option_${character.name}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accent.withValues(alpha: isDark ? 0.24 : 0.12)
+              : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.grey.withValues(alpha: 0.05)),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected ? CycleColors.primary : Colors.grey.withValues(alpha: 0.22),
+            width: isSelected ? 2 : 1,
+          ),
         ),
-        earPaint,
-      );
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(center.dx + 11, center.dy - radius - 8),
-          width: 10,
-          height: 22,
+        child: Stack(
+          children: [
+            if (isSelected)
+              const Positioned(
+                top: 0,
+                right: 0,
+                child: Icon(Icons.check_circle_rounded, size: 18, color: CycleColors.primary),
+              ),
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Avatar3DView(
+                    assetPath: character.profileAssetPath,
+                    fallbackEmoji: character.emoji,
+                    accentColor: accent,
+                    size: 72,
+                    isCircular: true,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    character.displayName,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    character.tagline,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        earPaint,
-      );
-    } else if (character == MascotCharacter.mochiKitten) {
-      final leftEar = Path()
-        ..moveTo(center.dx - 18, center.dy - 10)
-        ..lineTo(center.dx - 22, center.dy - radius - 8)
-        ..lineTo(center.dx - 4, center.dy - 18)
-        ..close();
-      final rightEar = Path()
-        ..moveTo(center.dx + 18, center.dy - 10)
-        ..lineTo(center.dx + 22, center.dy - radius - 8)
-        ..lineTo(center.dx + 4, center.dy - 18)
-        ..close();
-      canvas.drawPath(leftEar, earPaint);
-      canvas.drawPath(rightEar, earPaint);
-    } else if (character == MascotCharacter.babyDino) {
-      canvas.drawCircle(Offset(center.dx, center.dy - radius - 5), 5, earPaint);
-      canvas.drawCircle(Offset(center.dx - 12, center.dy - radius - 1), 4, earPaint);
-      canvas.drawCircle(Offset(center.dx + 12, center.dy - radius - 1), 4, earPaint);
-    } else {
-      canvas.drawCircle(Offset(center.dx - 18, center.dy - 14), 8, earPaint);
-      canvas.drawCircle(Offset(center.dx + 18, center.dy - 14), 8, earPaint);
-    }
-
-    // Face circle
-    canvas.drawCircle(center, radius, bodyPaint);
-    canvas.drawCircle(center, radius, outlinePaint);
-
-    // Rosy cheeks
-    final cheekPaint = Paint()..color = const Color(0xFFFB7185).withValues(alpha: 0.45);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(center.dx - 12, center.dy + 3), width: 9, height: 5),
-      cheekPaint,
+      ),
     );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(center.dx + 12, center.dy + 3), width: 9, height: 5),
-      cheekPaint,
-    );
-
-    // Eyes & Mouth based on MascotMoodState
-    final featurePaint = Paint()
-      ..color = const Color(0xFF334155)
-      ..strokeWidth = 2.2
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final eyeFillPaint = Paint()..color = const Color(0xFF334155);
-
-    if (moodState == MascotMoodState.comfyRest) {
-      // Closed comfy eyes
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(center.dx - 9, center.dy - 3), width: 8, height: 5),
-        0,
-        3.14,
-        false,
-        featurePaint,
-      );
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(center.dx + 9, center.dy - 3), width: 8, height: 5),
-        0,
-        3.14,
-        false,
-        featurePaint,
-      );
-    } else {
-      canvas.drawCircle(Offset(center.dx - 9, center.dy - 3), 2.8, eyeFillPaint);
-      canvas.drawCircle(Offset(center.dx + 9, center.dy - 3), 2.8, eyeFillPaint);
-    }
-
-    // Mouth
-    if (moodState == MascotMoodState.cravingPouty) {
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(center.dx, center.dy + 7), width: 7, height: 4),
-        3.14,
-        3.14,
-        false,
-        featurePaint,
-      );
-    } else {
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(center.dx, center.dy + 4), width: 8, height: 6),
-        0,
-        3.14,
-        false,
-        featurePaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MascotVectorPainter oldDelegate) {
-    return oldDelegate.character != character || oldDelegate.moodState != moodState;
   }
 }

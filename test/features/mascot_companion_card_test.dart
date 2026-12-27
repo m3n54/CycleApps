@@ -3,11 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/domain/cycle_mascot.dart';
 import 'package:siklus/domain/cycle_phase.dart';
 import 'package:siklus/domain/day_entry.dart';
+import 'package:siklus/features/common/widgets/avatar_3d_view.dart';
 import 'package:siklus/features/home/widgets/mascot_companion_card.dart';
 import 'package:siklus/theme/cycle_theme.dart';
 
 void main() {
-  testWidgets('MascotCompanionCard renders character, cycles bubble quote on tap, and opens character picker', (tester) async {
+  testWidgets('MascotCompanionCard renders 3D avatar, cycles bubble quote on tap, and opens 2x2 visual picker', (tester) async {
     MascotCharacter? selected;
 
     await tester.pumpWidget(
@@ -15,7 +16,7 @@ void main() {
         theme: CycleTheme.lightTheme,
         home: Scaffold(
           body: MascotCompanionCard(
-            character: MascotCharacter.mochiKitten,
+            character: MascotCharacter.peachBob,
             phase: CyclePhase.menstrual,
             todayEntry: null,
             isPartner: false,
@@ -26,34 +27,34 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Mochi Kitten'), findsOneWidget);
+    expect(find.byType(Avatar3DView), findsOneWidget);
+    expect(find.textContaining('Mika'), findsOneWidget);
     expect(find.textContaining('Mode Istirahat'), findsOneWidget);
 
     final quotes = CycleMascotAdvisor.bubbleMessages(
-      character: MascotCharacter.mochiKitten,
+      character: MascotCharacter.peachBob,
       state: MascotMoodState.comfyRest,
       isPartner: false,
       partnerName: 'Nata',
     );
     expect(find.text(quotes[0]), findsOneWidget);
 
-    // Tap mascot card to cycle speech bubble
     await tester.tap(find.byKey(const Key('mascotTapArea')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text(quotes[1]), findsOneWidget);
 
-    // Open mascot picker sheet
     await tester.tap(find.byKey(const Key('changeMascotButton')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fluffy Bunny'), findsOneWidget);
-    await tester.tap(find.text('Fluffy Bunny'));
+    expect(find.byKey(const Key('mascot_option_lilacWave')), findsOneWidget);
+    expect(find.text('Luna'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mascot_option_lilacWave')));
     await tester.pumpAndSettle();
 
-    expect(selected, MascotCharacter.fluffyBunny);
+    expect(selected, MascotCharacter.lilacWave);
   });
 
-  testWidgets('MascotCompanionCard renders in dark theme and supports partner mode with different characters', (tester) async {
+  testWidgets('MascotCompanionCard renders in dark theme and supports partner mode', (tester) async {
     MascotCharacter? selected;
 
     await tester.pumpWidget(
@@ -61,7 +62,7 @@ void main() {
         theme: CycleTheme.darkTheme,
         home: Scaffold(
           body: MascotCompanionCard(
-            character: MascotCharacter.babyDino,
+            character: MascotCharacter.sunnyBlonde,
             phase: CyclePhase.luteal,
             todayEntry: const DayEntry(
               date: '2026-10-29',
@@ -75,26 +76,26 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Baby Dino'), findsOneWidget);
+    expect(find.byType(Avatar3DView), findsOneWidget);
+    expect(find.textContaining('Chloe'), findsOneWidget);
     expect(find.textContaining('Mode Manja'), findsOneWidget);
 
     final quotes = CycleMascotAdvisor.bubbleMessages(
-      character: MascotCharacter.babyDino,
+      character: MascotCharacter.sunnyBlonde,
       state: MascotMoodState.cravingPouty,
       isPartner: true,
       partnerName: 'Siti',
     );
     expect(find.text(quotes[0]), findsOneWidget);
 
-    // Open mascot picker and select Chibi Girl
     await tester.tap(find.byKey(const Key('changeMascotButton')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Chibi Girl'), findsOneWidget);
-    await tester.tap(find.text('Chibi Girl'));
+    expect(find.byKey(const Key('mascot_option_twinBraids')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mascot_option_twinBraids')));
     await tester.pumpAndSettle();
 
-    expect(selected, MascotCharacter.chibiGirl);
+    expect(selected, MascotCharacter.twinBraids);
   });
 
   testWidgets('MascotCompanionCard renders without overflow on 320px mobile viewport', (tester) async {
@@ -109,7 +110,7 @@ void main() {
           body: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: MascotCompanionCard(
-              character: MascotCharacter.mochiKitten,
+              character: MascotCharacter.peachBob,
               phase: CyclePhase.menstrual,
               todayEntry: null,
               isPartner: false,

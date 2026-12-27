@@ -121,17 +121,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MascotCompanionCard), findsOneWidget);
-    expect(find.textContaining('Mochi Kitten'), findsOneWidget);
+    expect(find.textContaining('Mika'), findsOneWidget);
 
-    // Open mascot picker
     await tester.tap(find.byKey(const Key('changeMascotButton')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Baby Dino'), findsOneWidget);
-    await tester.tap(find.text('Baby Dino'));
+    expect(find.byKey(const Key('mascot_option_sunnyBlonde')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mascot_option_sunnyBlonde')));
     await tester.pumpAndSettle();
 
     final profileSnap = await db.doc('profiles/p1').get();
-    expect(profileSnap.data()?['selectedMascot'], 'babyDino');
+    expect(profileSnap.data()?['selectedMascot'], 'sunnyBlonde');
   });
 }

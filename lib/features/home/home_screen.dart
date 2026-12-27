@@ -311,7 +311,7 @@ class HomeScreen extends ConsumerWidget {
 
                 // Mascot Companion Card
                 MascotCompanionCard(
-                  character: profile?.selectedMascot ?? MascotCharacter.mochiKitten,
+                  character: profile?.selectedMascot ?? MascotCharacter.peachBob,
                   phase: phase,
                   todayEntry: todayEntry,
                   isPartner: isPartner,
