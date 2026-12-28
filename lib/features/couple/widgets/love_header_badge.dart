@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/avatar_config.dart';
 import '../../../domain/couple_streak_calculator.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
-import '../../common/widgets/avatar_3d_view.dart';
+import '../../avatar_studio/avatar_studio_screen.dart';
+import '../../common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'couple_profile_edit_dialog.dart';
 class LoveHeaderBadge extends ConsumerStatefulWidget {
   const LoveHeaderBadge({
@@ -85,15 +87,13 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
             ? widget.profile.partnerName
             : 'Kamu');
 
-    final femaleAsset = widget.profile.selectedMascot.profileAssetPath;
-    final femaleEmoji = widget.profile.selectedMascot.emoji;
-    final maleAsset = widget.profile.partnerAvatar.assetPath;
-    final maleEmoji = widget.profile.partnerAvatar.emoji;
+    final femaleAvatar = widget.profile.resolvedFemaleAvatar;
+    final maleAvatar = widget.profile.resolvedMaleAvatar;
 
-    final myAsset = isOwner ? femaleAsset : maleAsset;
-    final myEmoji = isOwner ? femaleEmoji : maleEmoji;
-    final partnerAsset = isOwner ? maleAsset : femaleAsset;
-    final partnerEmoji = isOwner ? maleEmoji : femaleEmoji;
+    final myAvatar = isOwner ? femaleAvatar : maleAvatar;
+    final myGender = isOwner ? AvatarGender.female : AvatarGender.male;
+    final partnerAvatar = isOwner ? maleAvatar : femaleAvatar;
+    final partnerGender = isOwner ? AvatarGender.male : AvatarGender.female;
 
     final daysTogether = CoupleStreakCalculator.daysTogether(
       anniversaryDate: widget.profile.anniversaryDate,
@@ -134,9 +134,8 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                 child: _buildAvatar(
                   context: context,
                   label: myDisplayName,
-                  assetPath: myAsset,
-                  fallbackEmoji: myEmoji,
-                  color: isOwner ? primary : CycleColors.secondary,
+                  avatarConfig: myAvatar,
+                  avatarGender: myGender,
                 ),
               ),
 
@@ -196,9 +195,8 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                 child: _buildAvatar(
                   context: context,
                   label: partnerDisplayName,
-                  assetPath: partnerAsset,
-                  fallbackEmoji: partnerEmoji,
-                  color: isOwner ? CycleColors.secondary : primary,
+                  avatarConfig: partnerAvatar,
+                  avatarGender: partnerGender,
                 ),
               ),
             ],
@@ -312,23 +310,24 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
   Widget _buildAvatar({
     required BuildContext context,
     required String label,
-    required String assetPath,
-    required String fallbackEmoji,
-    required Color color,
+    required AvatarConfig avatarConfig,
+    required AvatarGender avatarGender,
   }) {
     return InkWell(
-      onTap: () => _openCoupleMetadataDialog(context),
+      onTap: () => AvatarStudioScreen.open(
+        context,
+        profile: widget.profile,
+        initialGender: avatarGender,
+      ),
       borderRadius: BorderRadius.circular(28),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Column(
           children: [
-            Avatar3DView(
-              assetPath: assetPath,
-              fallbackEmoji: fallbackEmoji,
-              accentColor: color,
+            ClayAvatarView(
+              config: avatarConfig,
               size: 54,
-              isCircular: true,
+              enableBlink: false,
               semanticsLabel: 'Avatar $label',
             ),
             const SizedBox(height: 6),

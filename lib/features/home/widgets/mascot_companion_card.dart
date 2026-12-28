@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/avatar_config.dart';
 import '../../../domain/cycle_mascot.dart';
 import '../../../domain/cycle_phase.dart';
 import '../../../domain/day_entry.dart';
 import '../../../theme/cycle_theme.dart';
-import '../../common/widgets/avatar_3d_view.dart';
+import '../../common/widgets/clay_avatar/clay_avatar_view.dart';
 
 class MascotCompanionCard extends StatefulWidget {
   const MascotCompanionCard({
@@ -14,7 +15,11 @@ class MascotCompanionCard extends StatefulWidget {
     required this.todayEntry,
     required this.isPartner,
     required this.partnerName,
-    required this.onSelectMascot,
+    this.avatarConfig,
+    this.customMascotName,
+    this.voiceStyle = MascotVoiceStyle.sweetRomantic,
+    this.onCustomize,
+    this.onSelectMascot,
   });
 
   final MascotCharacter character;
@@ -22,7 +27,11 @@ class MascotCompanionCard extends StatefulWidget {
   final DayEntry? todayEntry;
   final bool isPartner;
   final String partnerName;
-  final ValueChanged<MascotCharacter> onSelectMascot;
+  final AvatarConfig? avatarConfig;
+  final String? customMascotName;
+  final MascotVoiceStyle voiceStyle;
+  final VoidCallback? onCustomize;
+  final ValueChanged<MascotCharacter>? onSelectMascot;
 
   @override
   State<MascotCompanionCard> createState() => _MascotCompanionCardState();
@@ -107,7 +116,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Pilih Avatar 3D Pendamping ✨',
+                    'Pilih Avatar Pendamping ✨',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -149,7 +158,17 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
 
     if (!mounted) return;
     if (chosen != null && chosen != widget.character) {
-      widget.onSelectMascot(chosen);
+      widget.onSelectMascot?.call(chosen);
+    }
+  }
+
+  void _handleCustomizeTap(BuildContext context) {
+    if (widget.onCustomize != null) {
+      widget.onCustomize!();
+      return;
+    }
+    if (widget.onSelectMascot != null) {
+      _openMascotPicker(context);
     }
   }
 
@@ -157,6 +176,12 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final resolvedConfig =
+        widget.avatarConfig ?? AvatarConfig.fromFemalePreset(widget.character);
+    final trimmedCustom = widget.customMascotName?.trim();
+    final resolvedName = (trimmedCustom != null && trimmedCustom.isNotEmpty)
+        ? trimmedCustom
+        : widget.character.displayName;
     final moodState = CycleMascotAdvisor.resolveMoodState(
       phase: widget.phase,
       todayEntry: widget.todayEntry,
@@ -166,10 +191,14 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       state: moodState,
       isPartner: widget.isPartner,
       partnerName: widget.partnerName,
+      customMascotName: widget.customMascotName,
+      voiceStyle: widget.voiceStyle,
     );
     final activeQuote = messages[_quoteIndex % messages.length];
     final primary = CycleColors.adaptivePrimary(context);
     final accentColor = Color(widget.character.accentColorValue);
+    final canCustomize =
+        widget.onCustomize != null || widget.onSelectMascot != null;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -207,7 +236,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${moodState.badgeEmoji} ${widget.character.displayName} • ${moodState.statusLabel}',
+                      '${moodState.badgeEmoji} $resolvedName • ${moodState.statusLabel}',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -220,20 +249,24 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                 ),
               ),
               const SizedBox(width: 4),
-              TextButton.icon(
-                key: const Key('changeMascotButton'),
-                onPressed: () => _openMascotPicker(context),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                ),
-                icon: Icon(Icons.auto_awesome_rounded, size: 14, color: primary),
-                label: Text(
-                  'Ganti',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: primary,
+              Tooltip(
+                message: 'Kustomisasi Avatar',
+                child: TextButton.icon(
+                  key: const Key('changeMascotButton'),
+                  onPressed:
+                      canCustomize ? () => _handleCustomizeTap(context) : null,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  ),
+                  icon: Icon(Icons.auto_awesome_rounded, size: 14, color: primary),
+                  label: Text(
+                    'Atur',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
                   ),
                 ),
               ),
@@ -277,16 +310,14 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                             child: child,
                           ),
                         ),
-                        child: Avatar3DView(
-                          key: ValueKey('${widget.character.name}_${moodState.name}'),
-                          assetPath: widget.character.assetPath(moodState),
-                          fallbackEmoji: widget.character.emoji,
-                          accentColor: accentColor,
+                        child: ClayAvatarView(
+                          key: ValueKey((resolvedConfig, moodState)),
+                          config: resolvedConfig,
+                          mood: moodState,
                           size: 88,
-                          isCircular: false,
+                          enableBlink: true,
                           badgeEmoji: moodState.badgeEmoji,
-                          semanticsLabel:
-                              'Avatar ${widget.character.displayName} ${moodState.statusLabel}',
+                          semanticsLabel: 'Avatar $resolvedName',
                         ),
                       ),
                     ),
@@ -383,12 +414,11 @@ class _MascotPickerTile extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Avatar3DView(
-                    assetPath: character.profileAssetPath,
-                    fallbackEmoji: character.emoji,
-                    accentColor: accent,
+                  ClayAvatarView(
+                    config: AvatarConfig.fromFemalePreset(character),
                     size: 72,
-                    isCircular: true,
+                    enableBlink: false,
+                    semanticsLabel: 'Avatar ${character.displayName}',
                   ),
                   const SizedBox(height: 8),
                   Text(

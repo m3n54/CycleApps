@@ -3,10 +3,12 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:siklus/domain/avatar_config.dart';
 import 'package:siklus/domain/couple_interaction.dart';
 import 'package:siklus/domain/cycle_mascot.dart';
 import 'package:siklus/domain/cycle_profile.dart';
-import 'package:siklus/features/common/widgets/avatar_3d_view.dart';
+import 'package:siklus/features/avatar_studio/avatar_studio_screen.dart';
+import 'package:siklus/features/common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'package:siklus/features/couple/couple_space_screen.dart';
 import 'package:siklus/features/couple/widgets/add_custom_sticker_dialog.dart';
 import 'package:siklus/features/couple/widgets/care_sticker_tray.dart';
@@ -71,7 +73,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(LoveTimelineCard),
-        matching: find.byType(Avatar3DView),
+        matching: find.byType(ClayAvatarView),
       ),
       findsOneWidget,
     );
@@ -587,7 +589,9 @@ void main() {
     expect(profileDoc.data()?['partnerName'], 'Menza');
   });
 
-  testWidgets('LoveHeaderBadge renders 3D female and male avatars and dialog updates both avatars', (tester) async {
+  testWidgets(
+      'LoveHeaderBadge renders ClayAvatarView pair, opens AvatarStudioScreen on avatar tap, and profile dialog links to studio',
+      (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -617,23 +621,84 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(Avatar3DView), findsNWidgets(2));
+    expect(find.byType(ClayAvatarView), findsNWidgets(2));
 
-    await tester.tap(find.byType(Avatar3DView).first);
+    // User is u2 (partner/male), so first avatar is male
+    await tester.tap(find.byType(ClayAvatarView).first);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('female_avatar_option_twinBraids')), findsOneWidget);
-    expect(find.byKey(const Key('male_avatar_option_mochaCurly')), findsOneWidget);
+    expect(find.byType(AvatarStudioScreen), findsOneWidget);
+    final studio =
+        tester.widget<AvatarStudioScreen>(find.byType(AvatarStudioScreen));
+    expect(studio.initialGender, AvatarGender.male);
 
-    await tester.tap(find.byKey(const Key('female_avatar_option_twinBraids')));
-    await tester.tap(find.byKey(const Key('male_avatar_option_mochaCurly')));
+    // Pop back to CoupleSpaceScreen
+    Navigator.of(tester.element(find.byType(AvatarStudioScreen))).pop();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('saveCoupleMetadataBtn')));
+    // Open CoupleProfileEditDialog via edit icon and verify Avatar Studio shortcut
+    await tester.tap(find.byKey(const Key('editCoupleMetadataBtn')));
     await tester.pumpAndSettle();
 
-    final profileDoc = await db.doc('profiles/p1').get();
-    expect(profileDoc.data()?['selectedMascot'], 'twinBraids');
-    expect(profileDoc.data()?['partnerAvatar'], 'mochaCurly');
+    expect(
+      find.byKey(const Key('openAvatarStudioFromDialogBtn')),
+      findsOneWidget,
+    );
+    expect(find.text('Kustomisasi Avatar di Studio'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('openAvatarStudioFromDialogBtn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AvatarStudioScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      'CoupleSpaceScreen and CoupleProfileEditDialog render without overflow on 320x640 dark viewport',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          todayProvider.overrideWithValue(DateTime(2026, 10, 29)),
+          firebaseAuthProvider.overrideWithValue(auth),
+          firestoreProvider.overrideWithValue(db),
+          activeProfileIdProvider.overrideWith((ref) => Stream.value('p1')),
+          activeProfileProvider.overrideWith(
+            (ref) => Stream.value(
+              const CycleProfile(
+                id: 'p1',
+                name: 'Nata Panjang Banget',
+                partnerName: 'Menza Panjang Banget',
+                ownerUid: 'u1',
+                memberUids: ['u1', 'u2'],
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: CycleTheme.darkTheme,
+          home: const CoupleSpaceScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ClayAvatarView), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('editCoupleMetadataBtn')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const Key('openAvatarStudioFromDialogBtn')),
+      findsOneWidget,
+    );
   });
 }

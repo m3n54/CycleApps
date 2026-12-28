@@ -3,6 +3,9 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:siklus/domain/avatar_config.dart';
+import 'package:siklus/features/avatar_studio/avatar_studio_screen.dart';
+import 'package:siklus/features/common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'package:siklus/features/settings/settings_screen.dart';
 import 'package:siklus/state/providers.dart';
 
@@ -98,5 +101,22 @@ void main() {
     final doc = await db.doc('profiles/p1').get();
     expect(doc.data()?['name'], 'Sari Cinta');
     expect(doc.data()?['partnerName'], 'Budi Sayang');
+  });
+
+  testWidgets('Studio Avatar Pasangan tile opens AvatarStudioScreen with ClayAvatarView previews',
+      (tester) async {
+    await pump(tester);
+
+    expect(find.byType(ClayAvatarView), findsAtLeastNWidgets(5));
+    expect(find.byKey(const Key('openAvatarStudioSettingsBtn')), findsOneWidget);
+    expect(find.text('Studio Avatar Pasangan'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('openAvatarStudioSettingsBtn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AvatarStudioScreen), findsOneWidget);
+    final studio =
+        tester.widget<AvatarStudioScreen>(find.byType(AvatarStudioScreen));
+    expect(studio.initialGender, AvatarGender.female);
   });
 }

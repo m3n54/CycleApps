@@ -7,7 +7,7 @@ import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
-import '../../common/widgets/avatar_3d_view.dart';
+import '../../common/widgets/clay_avatar/clay_avatar_view.dart';
 
 class LoveTimelineCard extends ConsumerWidget {
   const LoveTimelineCard({
@@ -142,13 +142,14 @@ class LoveTimelineCard extends ConsumerWidget {
     final isMe = interaction.senderUid == resolvedUid;
     final isSenderOwner = interaction.senderUid == profile.ownerUid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = CycleColors.adaptivePrimary(context);
-    final senderAsset = isSenderOwner
-        ? profile.selectedMascot.profileAssetPath
-        : profile.partnerAvatar.assetPath;
-    final senderEmoji = isSenderOwner
-        ? profile.selectedMascot.emoji
-        : profile.partnerAvatar.emoji;
+    final senderAvatar = isSenderOwner
+        ? profile.resolvedFemaleAvatar
+        : profile.resolvedMaleAvatar;
+    final senderDisplayName = isMe
+        ? 'Kamu'
+        : (interaction.senderName.trim().isNotEmpty
+            ? interaction.senderName.trim()
+            : 'Pasangan');
 
     final allReplyStickers = replyStickers ??
         [
@@ -182,12 +183,12 @@ class LoveTimelineCard extends ConsumerWidget {
           // Header: Sender info + Timestamp
           Row(
             children: [
-              Avatar3DView(
-                assetPath: senderAsset,
-                fallbackEmoji: senderEmoji,
-                accentColor: isSenderOwner ? primary : CycleColors.secondary,
+              ClayAvatarView(
+                config: senderAvatar,
                 size: 36,
-                isCircular: true,
+                enableBlink: false,
+                showRing: true,
+                semanticsLabel: 'Avatar $senderDisplayName',
               ),
               const SizedBox(width: 8),
               Expanded(
