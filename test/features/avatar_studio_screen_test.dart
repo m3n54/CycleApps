@@ -22,6 +22,10 @@ class _FailingProfileRepository extends ProfileRepository {
     required AvatarConfig maleAvatar,
     required String mascotCustomName,
     required MascotVoiceStyle mascotVoiceStyle,
+    bool updateFemale = true,
+    bool updateMale = true,
+    bool updateMascotName = true,
+    bool updateVoiceStyle = true,
   }) async {
     throw FirebaseException(
       plugin: 'cloud_firestore',
@@ -287,7 +291,10 @@ void main() {
   testWidgets('Sapaan tab updates custom name & voice style and saves all fields to Firestore then pops', (tester) async {
     await pumpStudio(tester, wrapWithLauncher: true);
 
-    // Also modify male avatar so we verify both configs persist.
+    // Modify both female and male avatars so we verify both configs persist.
+    await tester.tap(find.text(MascotCharacter.lilacWave.displayName));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('studioGenderMale')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(PartnerAvatar.mochaCurly.displayName));
@@ -322,9 +329,9 @@ void main() {
     final data = doc.data()!;
     expect(data['mascotCustomName'], 'Nana');
     expect(data['mascotVoiceStyle'], MascotVoiceStyle.calmWarm.name);
-    expect(data['selectedMascot'], MascotCharacter.peachBob.name);
+    expect(data['selectedMascot'], MascotCharacter.lilacWave.name);
     expect(data['partnerAvatar'], PartnerAvatar.mochaCurly.name);
-    expect((data['femaleAvatarConfig'] as Map)['basePreset'], MascotCharacter.peachBob.name);
+    expect((data['femaleAvatarConfig'] as Map)['basePreset'], MascotCharacter.lilacWave.name);
     expect((data['maleAvatarConfig'] as Map)['basePreset'], PartnerAvatar.mochaCurly.name);
     expect(
       (data['maleAvatarConfig'] as Map)['hairStyle'],

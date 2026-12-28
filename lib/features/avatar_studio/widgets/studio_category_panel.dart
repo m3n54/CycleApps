@@ -102,20 +102,129 @@ class StudioCategoryPanel extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            key: ValueKey((activeGender, activeCategory)),
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
-            child: _buildCategoryBody(
-              context,
-              isDark: isDark,
-              primary: primary,
-              accent: accent,
-              surface: surface,
-              border: border,
-            ),
+          child: _buildCategoryContainer(
+            context,
+            isDark: isDark,
+            primary: primary,
+            accent: accent,
+            surface: surface,
+            border: border,
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildCategoryContainer(
+    BuildContext context, {
+    required bool isDark,
+    required Color primary,
+    required Color accent,
+    required Color surface,
+    required Color border,
+  }) {
+    final draft = _activeDraft;
+    // Tab Face & Accessory memakai GridView.builder lazy agar tidak merender
+    // seluruh kartu mini avatar serentak dalam 1 frame.
+    if (activeCategory == StudioCategory.accessory) {
+      return _buildLazyAvatarOptionTab(
+        key: ValueKey((activeGender, activeCategory)),
+        title: 'Aksesoris',
+        itemCount: AvatarAccessory.values.length,
+        isDark: isDark,
+        itemBuilder: (context, index) {
+          final accessory = AvatarAccessory.values[index];
+          return _MiniAvatarOptionCard(
+            config: draft.copyWith(accessory: accessory),
+            mood: MascotMoodState.sparklingHappy,
+            label: accessory.label,
+            selected: draft.accessory == accessory,
+            primary: primary,
+            surface: surface,
+            border: border,
+            isDark: isDark,
+            onTap: () => onUpdateActiveConfig(
+              draft.copyWith(accessory: accessory),
+            ),
+          );
+        },
+      );
+    }
+    if (activeCategory == StudioCategory.face) {
+      final details = AvatarFaceDetail.forGender(activeGender);
+      return _buildLazyAvatarOptionTab(
+        key: ValueKey((activeGender, activeCategory)),
+        title: 'Detail Wajah',
+        itemCount: details.length,
+        isDark: isDark,
+        itemBuilder: (context, index) {
+          final detail = details[index];
+          return _MiniAvatarOptionCard(
+            config: draft.copyWith(faceDetail: detail),
+            mood: MascotMoodState.sparklingHappy,
+            label: detail.label,
+            selected: draft.faceDetail == detail,
+            primary: primary,
+            surface: surface,
+            border: border,
+            isDark: isDark,
+            onTap: () => onUpdateActiveConfig(
+              draft.copyWith(faceDetail: detail),
+            ),
+          );
+        },
+      );
+    }
+
+    return SingleChildScrollView(
+      key: ValueKey((activeGender, activeCategory)),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
+      child: _buildCategoryBody(
+        context,
+        isDark: isDark,
+        primary: primary,
+        accent: accent,
+        surface: surface,
+        border: border,
+      ),
+    );
+  }
+
+  Widget _buildLazyAvatarOptionTab({
+    required Key key,
+    required String title,
+    required int itemCount,
+    required bool isDark,
+    required IndexedWidgetBuilder itemBuilder,
+  }) {
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionTitle(title: title, isDark: isDark),
+          const SizedBox(height: 10),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 420 ? 3 : 2;
+                return GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    mainAxisExtent: 112,
+                  ),
+                  itemCount: itemCount,
+                  itemBuilder: itemBuilder,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -323,9 +432,7 @@ class StudioCategoryPanel extends StatelessWidget {
             for (final style in hairStyles)
               _MiniAvatarOptionCard(
                 config: draft.copyWith(hairStyle: style),
-                mood: activeGender == AvatarGender.female
-                    ? previewMood
-                    : MascotMoodState.sparklingHappy,
+                mood: MascotMoodState.sparklingHappy,
                 label: style.label,
                 selected: draft.hairStyle == style,
                 primary: primary,
@@ -385,9 +492,7 @@ class StudioCategoryPanel extends StatelessWidget {
             for (final style in AvatarOutfitStyle.values)
               _MiniAvatarOptionCard(
                 config: draft.copyWith(outfitStyle: style),
-                mood: activeGender == AvatarGender.female
-                    ? previewMood
-                    : MascotMoodState.sparklingHappy,
+                mood: MascotMoodState.sparklingHappy,
                 label: style.label,
                 selected: draft.outfitStyle == style,
                 primary: primary,
@@ -558,9 +663,6 @@ class StudioCategoryPanel extends StatelessWidget {
     required Color border,
   }) {
     final baseCharacter = MascotCharacter.fromStorageKey(femaleDraft.basePreset);
-    final customName = mascotNameController.text.trim();
-    final resolvedName =
-        customName.isNotEmpty ? customName : baseCharacter.displayName;
     final secondaryText =
         isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
 
@@ -634,38 +736,51 @@ class StudioCategoryPanel extends StatelessWidget {
         const SizedBox(height: 12),
         _SectionTitle(title: 'Gaya Sapaan Maskot', isDark: isDark),
         const SizedBox(height: 8),
-        for (var i = 0; i < MascotVoiceStyle.values.length; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
-          Builder(
-            builder: (_) {
-              final style = MascotVoiceStyle.values[i];
-              final quotes = CycleMascotAdvisor.bubbleMessages(
-                character: baseCharacter,
-                state: previewMood,
-                isPartner: false,
-                partnerName: partnerName,
-                customMascotName: customName,
-                voiceStyle: style,
-              );
-              final sampleQuote = quotes.firstWhere(
-                (q) => q.contains(resolvedName),
-                orElse: () => quotes.first,
-              );
-              return _VoiceStyleCard(
-                key: Key('voiceStyle_${style.name}'),
-                style: style,
-                sampleQuote: sampleQuote,
-                selected: mascotVoiceStyle == style,
-                primary: primary,
-                surface: surface,
-                border: border,
-                secondaryText: secondaryText,
-                isDark: isDark,
-                onTap: () => onVoiceStyleChanged(style),
-              );
-            },
-          ),
-        ],
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: mascotNameController,
+          builder: (context, textValue, _) {
+            final customName = textValue.text.trim();
+            final resolvedName =
+                customName.isNotEmpty ? customName : baseCharacter.displayName;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < MascotVoiceStyle.values.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  Builder(
+                    builder: (_) {
+                      final style = MascotVoiceStyle.values[i];
+                      final quotes = CycleMascotAdvisor.bubbleMessages(
+                        character: baseCharacter,
+                        state: previewMood,
+                        isPartner: false,
+                        partnerName: partnerName,
+                        customMascotName: customName,
+                        voiceStyle: style,
+                      );
+                      final sampleQuote = quotes.firstWhere(
+                        (q) => q.contains(resolvedName),
+                        orElse: () => quotes.first,
+                      );
+                      return _VoiceStyleCard(
+                        key: Key('voiceStyle_${style.name}'),
+                        style: style,
+                        sampleQuote: sampleQuote,
+                        selected: mascotVoiceStyle == style,
+                        primary: primary,
+                        surface: surface,
+                        border: border,
+                        secondaryText: secondaryText,
+                        isDark: isDark,
+                        onTap: () => onVoiceStyleChanged(style),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ],
     );
   }

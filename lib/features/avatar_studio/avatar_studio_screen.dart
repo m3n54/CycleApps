@@ -70,6 +70,7 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
 
   bool _isSaving = false;
   bool _allowPop = false;
+  bool _hadNameDiff = false;
 
   bool get _hasChanges =>
       _femaleDraft != _initialFemale ||
@@ -337,6 +338,15 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
 
   Future<void> _save() async {
     if (_isSaving) return;
+    final femaleChanged = _femaleDraft != _initialFemale;
+    final maleChanged = _maleDraft != _initialMale;
+    final nameChanged = _mascotNameController.text.trim() != _initialMascotName;
+    final voiceChanged = _voiceStyle != _initialVoiceStyle;
+    if (!femaleChanged && !maleChanged && !nameChanged && !voiceChanged) {
+      setState(() => _allowPop = true);
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       await ref
@@ -347,6 +357,10 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
             maleAvatar: _maleDraft,
             mascotCustomName: _mascotNameController.text,
             mascotVoiceStyle: _voiceStyle,
+            updateFemale: femaleChanged,
+            updateMale: maleChanged,
+            updateMascotName: nameChanged,
+            updateVoiceStyle: voiceChanged,
           )
           .timeout(const Duration(seconds: 15));
       if (!mounted) return;
@@ -496,7 +510,12 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
                       _triggerBounce();
                     },
                     onUpdateActiveConfig: _updateActiveConfig,
-                    onMascotNameChanged: (_) => setState(() {}),
+                    onMascotNameChanged: (value) {
+                      final nowDiff = value.trim() != _initialMascotName;
+                      if (nowDiff != _hadNameDiff) {
+                        setState(() => _hadNameDiff = nowDiff);
+                      }
+                    },
                     onVoiceStyleChanged: (style) {
                       setState(() => _voiceStyle = style);
                     },

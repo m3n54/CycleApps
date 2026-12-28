@@ -49,6 +49,7 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
   bool get _shouldAnimateBlink {
     if (!widget.enableBlink) return false;
     if (_isTestBinding) return false;
+    if (!TickerMode.valuesOf(context).enabled) return false;
     if (MediaQuery.disableAnimationsOf(context)) return false;
     return true;
   }
@@ -139,18 +140,23 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
             ),
           );
 
-    final medallion = Container(
+    final useRepaintBoundary = widget.enableBlink || widget.size >= 80;
+    final showShadow = widget.size > 32;
+
+    Widget medallion = Container(
       width: widget.size,
       height: widget.size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: backdrop.ring.withValues(alpha: isDark ? 0.24 : 0.22),
-            blurRadius: widget.size >= 88 ? 14 : 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: backdrop.ring.withValues(alpha: isDark ? 0.24 : 0.22),
+                  blurRadius: widget.size >= 88 ? 14 : 8,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       foregroundDecoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -160,11 +166,12 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
         ),
       ),
       child: ClipOval(
-        child: RepaintBoundary(
-          child: paintedAvatar,
-        ),
+        child: paintedAvatar,
       ),
     );
+    if (useRepaintBoundary) {
+      medallion = RepaintBoundary(child: medallion);
+    }
 
     final hasBadge = widget.badgeEmoji != null && widget.badgeEmoji!.isNotEmpty;
     final Widget content = hasBadge

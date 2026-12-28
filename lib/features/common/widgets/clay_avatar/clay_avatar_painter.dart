@@ -64,6 +64,11 @@ class ClayAvatarPainter extends CustomPainter {
     // 4. Telinga & kepala 3D soft-clay selaras dengan seluruh jangkar koordinat.
     _drawHeadAndEars(canvas, size, skinRamp);
 
+    // Anting mungil sejajar lobus telinga (sebelum helaian rambut depan per Spec §5).
+    if (config.accessory == AvatarAccessory.tinyEarrings) {
+      drawAccessory(canvas, size, config, hairRamp);
+    }
+
     // 5. Detail wajah opsional.
     drawFaceDetail(canvas, size, config, skinRamp);
 
@@ -79,8 +84,10 @@ class ClayAvatarPainter extends CustomPainter {
     // 7. Poni, helaian samping, dan kilau rambut depan.
     drawFrontHair(canvas, size, config, hairRamp);
 
-    // 8. Aksesori modular.
-    drawAccessory(canvas, size, config, hairRamp);
+    // 8. Aksesori modular di atas poni/telinga.
+    if (config.accessory != AvatarAccessory.tinyEarrings) {
+      drawAccessory(canvas, size, config, hairRamp);
+    }
   }
 
   @override
@@ -152,6 +159,7 @@ void _drawHeadAndEars(
   final w = size.width;
   final h = size.height;
   final s = math.min(w, h);
+  final isThumb = s <= 60;
 
   // Telinga kiri & kanan: bagian atas bertemu tangkai kacamata (~y=0.43),
   // bagian cuping menopang anting mungil di (0.245 / 0.755, 0.515).
@@ -167,13 +175,20 @@ void _drawHeadAndEars(
     canvas.translate(earCenter.dx, earCenter.dy);
     canvas.rotate(side * 0.08);
 
-    // Bayangan halus di belakang cuping telinga.
-    canvas.drawOval(
-      earRect.shift(Offset(0, s * 0.008)),
-      Paint()
-        ..color = skinRamp.shadow.withValues(alpha: 0.24)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008),
-    );
+    // Bayangan halus di belakang cuping telinga (bebas MaskFilter.blur).
+    if (!isThumb) {
+      final earShadowRect = earRect.shift(Offset(0, s * 0.008)).inflate(s * 0.010);
+      canvas.drawOval(
+        earShadowRect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              skinRamp.shadow.withValues(alpha: 0.24),
+              skinRamp.shadow.withValues(alpha: 0.0),
+            ],
+          ).createShader(earShadowRect),
+      );
+    }
 
     // Volume telinga 3D soft-clay.
     canvas.drawOval(
@@ -188,16 +203,23 @@ void _drawHeadAndEars(
     );
 
     // Cekungan lembut daun telinga bagian dalam.
-    canvas.drawOval(
-      Rect.fromCenter(
+    if (!isThumb) {
+      final innerEarRect = Rect.fromCenter(
         center: Offset(-side * w * 0.008, h * 0.004),
-        width: w * 0.040,
-        height: h * 0.056,
-      ),
-      Paint()
-        ..color = skinRamp.shadow.withValues(alpha: 0.44)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.005),
-    );
+        width: w * 0.046,
+        height: h * 0.062,
+      );
+      canvas.drawOval(
+        innerEarRect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              skinRamp.shadow.withValues(alpha: 0.44),
+              skinRamp.shadow.withValues(alpha: 0.0),
+            ],
+          ).createShader(innerEarRect),
+      );
+    }
 
     canvas.restore();
   }
@@ -210,13 +232,22 @@ void _drawHeadAndEars(
   );
   final headPath = Path()..addOval(headRect);
 
-  // Bayangan lembut kepala di atas pangkal leher.
-  canvas.drawOval(
-    headRect.shift(Offset(0, s * 0.015)),
-    Paint()
-      ..color = skinRamp.shadow.withValues(alpha: 0.22)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.016),
-  );
+  // Bayangan lembut kepala di atas pangkal leher (RadialGradient tanpa MaskFilter.blur).
+  if (!isThumb) {
+    final headShadowRect = headRect.shift(Offset(0, s * 0.016)).inflate(s * 0.018);
+    canvas.drawOval(
+      headShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            skinRamp.shadow.withValues(alpha: 0.26),
+            skinRamp.shadow.withValues(alpha: 0.14),
+            skinRamp.shadow.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.72, 1.0],
+        ).createShader(headShadowRect),
+    );
+  }
 
   // Shading utama 3D soft-clay dari arah sorotan kiri-atas ke bayangan hangat.
   canvas.drawPath(
@@ -230,29 +261,35 @@ void _drawHeadAndEars(
       ).createShader(headRect),
   );
 
-  // Kilau permukaan lembut & rim-light tepi di dalam siluet kepala.
-  canvas.save();
-  canvas.clipPath(headPath);
+  // Kilau permukaan lembut & rim-light tepi di dalam siluet kepala (tanpa MaskFilter.blur).
+  if (!isThumb) {
+    canvas.save();
+    canvas.clipPath(headPath);
 
-  canvas.drawOval(
-    Rect.fromCenter(
+    final specularRect = Rect.fromCenter(
       center: Offset(w * 0.43, h * 0.34),
-      width: w * 0.18,
-      height: h * 0.11,
-    ),
-    Paint()
-      ..color = skinRamp.highlight.withValues(alpha: 0.32)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.018),
-  );
+      width: w * 0.22,
+      height: h * 0.14,
+    );
+    canvas.drawOval(
+      specularRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            skinRamp.highlight.withValues(alpha: 0.34),
+            skinRamp.highlight.withValues(alpha: 0.0),
+          ],
+        ).createShader(specularRect),
+    );
 
-  canvas.drawPath(
-    headPath,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.020
-      ..color = skinRamp.rim.withValues(alpha: 0.38)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.010),
-  );
+    canvas.drawPath(
+      headPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.016
+        ..color = skinRamp.rim.withValues(alpha: 0.22),
+    );
 
-  canvas.restore();
+    canvas.restore();
+  }
 }

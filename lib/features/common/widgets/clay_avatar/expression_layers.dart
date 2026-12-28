@@ -25,14 +25,25 @@ void drawFaceDetail(
       _drawBlush(canvas, w, h, s, const Color(0xFFF2918B), alpha: 0.34, scale: 1.0);
     case AvatarFaceDetail.rosyBlush:
       _drawBlush(canvas, w, h, s, const Color(0xFFEE7389), alpha: 0.48, scale: 1.12);
-      // Kilau mungil di atas pipi merona cerah.
-      for (final cx in const [0.325, 0.645]) {
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset(w * cx, h * 0.508), width: w * 0.022, height: h * 0.011),
-          Paint()
-            ..color = Colors.white.withValues(alpha: 0.42)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.004),
-        );
+      // Kilau mungil di atas pipi merona cerah (bebas MaskFilter.blur).
+      if (s > 60) {
+        for (final cx in const [0.325, 0.645]) {
+          final sheenRect = Rect.fromCenter(
+            center: Offset(w * cx, h * 0.508),
+            width: w * 0.028,
+            height: h * 0.015,
+          );
+          canvas.drawOval(
+            sheenRect,
+            Paint()
+              ..shader = RadialGradient(
+                colors: [
+                  Colors.white.withValues(alpha: 0.42),
+                  Colors.white.withValues(alpha: 0.0),
+                ],
+              ).createShader(sheenRect),
+          );
+        }
       }
     case AvatarFaceDetail.cuteFreckles:
       _drawBlush(canvas, w, h, s, const Color(0xFFF09184), alpha: 0.32, scale: 1.0);
@@ -107,16 +118,20 @@ void _drawBlush(
   for (final cx in const [0.34, 0.66]) {
     final rect = Rect.fromCenter(
       center: Offset(w * cx, h * 0.525),
-      width: w * 0.115 * scale,
-      height: h * 0.068 * scale,
+      width: w * 0.132 * scale,
+      height: h * 0.078 * scale,
     );
     canvas.drawOval(
       rect,
       Paint()
         ..shader = RadialGradient(
-          colors: [color.withValues(alpha: alpha), color.withValues(alpha: 0.0)],
-        ).createShader(rect)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012),
+          colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: alpha * 0.42),
+            color.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(rect),
     );
   }
 }
@@ -140,25 +155,39 @@ void _drawLightStubble(
   canvas.clipPath(headPath);
 
   final washColor = Color.lerp(skinRamp.shadow, const Color(0xFF3E302C), 0.36)!;
-  final chinWash = Path()
-    ..moveTo(w * 0.34, h * 0.565)
-    ..quadraticBezierTo(w * 0.50, h * 0.635, w * 0.66, h * 0.565)
-    ..quadraticBezierTo(w * 0.67, h * 0.685, w * 0.50, h * 0.70)
-    ..quadraticBezierTo(w * 0.33, h * 0.685, w * 0.34, h * 0.565)
-    ..close();
-  canvas.drawPath(
-    chinWash,
+  final chinRect = Rect.fromCenter(
+    center: Offset(w * 0.50, h * 0.645),
+    width: w * 0.36,
+    height: h * 0.16,
+  );
+  canvas.drawOval(
+    chinRect,
     Paint()
-      ..color = washColor.withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.016),
+      ..shader = RadialGradient(
+        colors: [
+          washColor.withValues(alpha: 0.18),
+          washColor.withValues(alpha: 0.08),
+          washColor.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.62, 1.0],
+      ).createShader(chinRect),
   );
 
-  // Bayangan kumis tipis lembut di atas bibir.
+  // Bayangan kumis tipis lembut di atas bibir (RadialGradient tanpa MaskFilter.blur).
+  final mustacheRect = Rect.fromCenter(
+    center: Offset(w * 0.50, h * 0.548),
+    width: w * 0.145,
+    height: h * 0.030,
+  );
   canvas.drawOval(
-    Rect.fromCenter(center: Offset(w * 0.50, h * 0.548), width: w * 0.125, height: h * 0.024),
+    mustacheRect,
     Paint()
-      ..color = washColor.withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.009),
+      ..shader = RadialGradient(
+        colors: [
+          washColor.withValues(alpha: 0.18),
+          washColor.withValues(alpha: 0.0),
+        ],
+      ).createShader(mustacheRect),
   );
   // Titik halus mikro di dagu agar tekstur terlihat alami.
   final dotPaint = Paint()..color = washColor.withValues(alpha: 0.30);
@@ -174,13 +203,25 @@ void _drawLightStubble(
 
 void _drawNose(Canvas canvas, double w, double h, double s) {
   final center = Offset(w * 0.50, h * 0.515);
-  // Bayangan lembut di bawah hidung mungil.
-  canvas.drawOval(
-    Rect.fromCenter(center: center.translate(0, s * 0.007), width: w * 0.036, height: h * 0.018),
-    Paint()
-      ..color = const Color(0xFF9B5A48).withValues(alpha: 0.20)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.006),
-  );
+  final isThumb = s <= 60;
+  // Bayangan lembut di bawah hidung mungil (RadialGradient tanpa MaskFilter.blur).
+  if (!isThumb) {
+    final shadowRect = Rect.fromCenter(
+      center: center.translate(0, s * 0.007),
+      width: w * 0.044,
+      height: h * 0.024,
+    );
+    canvas.drawOval(
+      shadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFF9B5A48).withValues(alpha: 0.22),
+            const Color(0xFF9B5A48).withValues(alpha: 0.0),
+          ],
+        ).createShader(shadowRect),
+    );
+  }
   // Lengkung ujung hidung lembut + titik sorotan atas-kiri.
   canvas.drawArc(
     Rect.fromCenter(center: center, width: w * 0.034, height: h * 0.020),
@@ -193,13 +234,14 @@ void _drawNose(Canvas canvas, double w, double h, double s) {
       ..strokeCap = StrokeCap.round
       ..color = const Color(0xFFB5725E).withValues(alpha: 0.45),
   );
-  canvas.drawCircle(
-    center.translate(-s * 0.006, -s * 0.003),
-    s * 0.0045,
-    Paint()
-      ..color = Colors.white.withValues(alpha: 0.36)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.003),
-  );
+  if (!isThumb) {
+    final hlCenter = center.translate(-s * 0.006, -s * 0.003);
+    canvas.drawCircle(
+      hlCenter,
+      s * 0.0055,
+      Paint()..color = Colors.white.withValues(alpha: 0.30),
+    );
+  }
 }
 
 void _drawEyebrows(
@@ -282,17 +324,24 @@ void _drawEyes(
     final ry = h * (isFemale ? 0.052 : 0.045) * moodScaleY * openness;
     final eyeRect = Rect.fromCenter(center: center, width: rx * 2, height: ry * 2);
 
-    // Bayangan soket mata atas lembut.
-    canvas.drawOval(
-      Rect.fromCenter(
+    // Bayangan soket mata atas lembut (RadialGradient tanpa MaskFilter.blur).
+    if (s > 60) {
+      final socketRect = Rect.fromCenter(
         center: center.translate(0, -ry * 0.14),
-        width: rx * 2.28,
-        height: ry * 2.15,
-      ),
-      Paint()
-        ..color = const Color(0xFF8C5343).withValues(alpha: 0.13)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.010),
-    );
+        width: rx * 2.55,
+        height: ry * 2.40,
+      );
+      canvas.drawOval(
+        socketRect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFF8C5343).withValues(alpha: 0.15),
+              const Color(0xFF8C5343).withValues(alpha: 0.0),
+            ],
+          ).createShader(socketRect),
+      );
+    }
 
     // Iris gelap bergradien lembut dengan pantulan cahaya hangat di bagian bawah.
     canvas.save();
@@ -424,15 +473,16 @@ void _drawClosedEye(
   final lidPath = Path()
     ..moveTo(center.dx - rx, center.dy + h * 0.004)
     ..quadraticBezierTo(center.dx, center.dy + h * 0.030, center.dx + rx, center.dy + h * 0.004);
-  canvas.drawPath(
-    lidPath.shift(Offset(0, s * 0.006)),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.010
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFF8C5343).withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.005),
-  );
+  if (s > 60) {
+    canvas.drawPath(
+      lidPath.shift(Offset(0, s * 0.006)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.014
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFF8C5343).withValues(alpha: 0.12),
+    );
+  }
   canvas.drawPath(
     lidPath,
     Paint()
@@ -485,12 +535,20 @@ void _drawSparkleStar(Canvas canvas, Offset center, double r) {
     ..quadraticBezierTo(center.dx - r * 0.22, center.dy + r * 0.22, center.dx - r, center.dy)
     ..quadraticBezierTo(center.dx - r * 0.22, center.dy - r * 0.22, center.dx, center.dy - r)
     ..close();
-  canvas.drawPath(
-    path,
-    Paint()
-      ..color = const Color(0xFFFFCA45).withValues(alpha: 0.45)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.28),
-  );
+  if (r >= 1.2) {
+    final haloRect = Rect.fromCircle(center: center, radius: r * 1.45);
+    canvas.drawCircle(
+      center,
+      r * 1.45,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFCA45).withValues(alpha: 0.42),
+            const Color(0xFFFFCA45).withValues(alpha: 0.0),
+          ],
+        ).createShader(haloRect),
+    );
+  }
   canvas.drawPath(path, Paint()..color = const Color(0xFFFFE58F));
 }
 
@@ -510,13 +568,24 @@ void _drawMouth(
     ..strokeCap = StrokeCap.round
     ..color = const Color(0xFF7B4340);
 
-  // Bayangan tipis bibir bawah untuk efek 2.5D lembut.
-  canvas.drawOval(
-    Rect.fromCenter(center: Offset(cx, cy + h * 0.025), width: w * 0.056, height: h * 0.016),
-    Paint()
-      ..color = const Color(0xFF9C5E4E).withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.006),
-  );
+  // Bayangan tipis bibir bawah untuk efek 2.5D lembut (tanpa MaskFilter.blur).
+  if (s > 60) {
+    final lipShadowRect = Rect.fromCenter(
+      center: Offset(cx, cy + h * 0.025),
+      width: w * 0.068,
+      height: h * 0.022,
+    );
+    canvas.drawOval(
+      lipShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFF9C5E4E).withValues(alpha: 0.18),
+            const Color(0xFF9C5E4E).withValues(alpha: 0.0),
+          ],
+        ).createShader(lipShadowRect),
+    );
+  }
 
   switch (mood) {
     case MascotMoodState.comfyRest:

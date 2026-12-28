@@ -60,7 +60,7 @@ class CycleDial extends StatelessWidget {
     final cycleDay = prediction.cycleDayNumber(today);
     final knownPhase = prediction.currentPhaseOrNull(today);
     final phaseColor = knownPhase != null
-        ? colorForPhase(knownPhase)
+        ? CycleColors.adaptiveForPhase(context, knownPhase)
         : CycleColors.adaptivePrimary(context);
     final phaseIcon =
         knownPhase != null ? iconForPhase(knownPhase) : Icons.spa_outlined;
@@ -207,13 +207,20 @@ class _CycleDialPainter extends CustomPainter {
       const startAngle = -math.pi / 2;
       final sweepAngle = 2 * math.pi * progress;
 
-      final glowPaint = Paint()
-        ..color = phaseColor.withValues(alpha: 0.22)
+      // Dua lapis stroke halus tanpa MaskFilter.blur agar aman di Impeller Android.
+      final outerGlowPaint = Paint()
+        ..color = phaseColor.withValues(alpha: 0.09)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth + 6
-        ..strokeCap = StrokeCap.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-      canvas.drawArc(rect, startAngle, sweepAngle, false, glowPaint);
+        ..strokeWidth = strokeWidth + 8
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(rect, startAngle, sweepAngle, false, outerGlowPaint);
+
+      final innerGlowPaint = Paint()
+        ..color = phaseColor.withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth + 4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(rect, startAngle, sweepAngle, false, innerGlowPaint);
 
       final arcPaint = Paint()
         ..color = phaseColor

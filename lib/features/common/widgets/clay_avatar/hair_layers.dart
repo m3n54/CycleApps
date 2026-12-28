@@ -122,30 +122,37 @@ Path _headOvalPath(double w, double h) => Path()
     ),
   );
 
-/// Menjatuhkan bayangan lembut dari poni ke permukaan dahi tanpa keluar kepala.
+/// Menjatuhkan bayangan lembut dari poni ke permukaan dahi tanpa keluar kepala
+/// (tanpa MaskFilter.blur agar bebas offscreen RenderTarget di Impeller).
 void _drawForeheadShadow(Canvas canvas, Path bangsPath, double w, double h, double s) {
+  if (s <= 60) return;
   canvas.save();
   canvas.clipPath(_headOvalPath(w, h));
-  canvas.translate(s * 0.004, s * 0.022);
+  canvas.save();
+  canvas.translate(s * 0.005, s * 0.024);
   canvas.drawPath(
     bangsPath,
-    Paint()
-      ..color = const Color(0xFF4B2822).withValues(alpha: 0.16)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.015),
+    Paint()..color = const Color(0xFF4B2822).withValues(alpha: 0.07),
+  );
+  canvas.restore();
+  canvas.translate(s * 0.003, s * 0.015);
+  canvas.drawPath(
+    bangsPath,
+    Paint()..color = const Color(0xFF4B2822).withValues(alpha: 0.11),
   );
   canvas.restore();
 }
 
 void _drawHairRim(Canvas canvas, Path path, double s, ClayColorRamp ramp, {double alpha = 0.34}) {
+  if (s <= 60) return;
   canvas.save();
   canvas.clipPath(path);
   canvas.drawPath(
     path,
     Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.018
-      ..color = ramp.rim.withValues(alpha: alpha)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008),
+      ..strokeWidth = s * 0.015
+      ..color = ramp.rim.withValues(alpha: alpha * 0.58),
   );
   canvas.restore();
 }
@@ -187,26 +194,32 @@ void _drawSpecularCrownArc(
         end: Alignment.centerRight,
         colors: [
           Colors.white.withValues(alpha: 0.0),
-          Color.lerp(ramp.rim, Colors.white, 0.58)!.withValues(alpha: alpha),
-          Color.lerp(ramp.rim, Colors.white, 0.42)!.withValues(alpha: alpha * 0.82),
+          Color.lerp(ramp.rim, Colors.white, 0.58)!.withValues(alpha: alpha * 0.85),
+          Color.lerp(ramp.rim, Colors.white, 0.42)!.withValues(alpha: alpha * 0.70),
           Colors.white.withValues(alpha: 0.0),
         ],
         stops: const [0.0, 0.30, 0.72, 1.0],
-      ).createShader(softBand)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008),
+      ).createShader(softBand),
   );
 
   // Puncak kilau kecil di kiri atas agar tampak kenyal seperti tanah liat halus.
-  canvas.drawOval(
-    Rect.fromCenter(
+  if (s > 60) {
+    final peakRect = Rect.fromCenter(
       center: Offset(-w * rx * 0.32, -h * ry * 0.22),
-      width: w * rx * 0.44,
-      height: h * ry * 0.46,
-    ),
-    Paint()
-      ..color = Colors.white.withValues(alpha: alpha * 0.55)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.004),
-  );
+      width: w * rx * 0.52,
+      height: h * ry * 0.58,
+    );
+    canvas.drawOval(
+      peakRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: alpha * 0.52),
+            Colors.white.withValues(alpha: 0.0),
+          ],
+        ).createShader(peakRect),
+    );
+  }
   canvas.restore();
 }
 
@@ -245,12 +258,12 @@ void _drawHairTieBand(Canvas canvas, Offset center, double rx, double ry, double
   canvas.translate(center.dx, center.dy);
   canvas.rotate(angle);
   final rect = Rect.fromCenter(center: Offset.zero, width: rx * 2, height: ry * 2);
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(rect.shift(Offset(0, s * 0.005)), Radius.circular(ry)),
-    Paint()
-      ..color = const Color(0xFF3E1C28).withValues(alpha: 0.22)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.007),
-  );
+  if (s > 60) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.shift(Offset(0, s * 0.005)).inflate(s * 0.004), Radius.circular(ry)),
+      Paint()..color = const Color(0xFF3E1C28).withValues(alpha: 0.16),
+    );
+  }
   final rrect = RRect.fromRectAndRadius(rect, Radius.circular(ry));
   canvas.drawRRect(
     rrect,
@@ -286,13 +299,24 @@ void _drawBobWaveBack(Canvas canvas, double w, double h, double s, ClayColorRamp
   canvas.drawPath(path, _clayHairPaint(bounds, ramp, radius: 1.0));
   _drawHairRim(canvas, path, s, ramp, alpha: 0.28);
 
-  // Bayangan dalam lembut di belakang leher.
-  canvas.drawOval(
-    Rect.fromCenter(center: Offset(w * 0.50, h * 0.715), width: w * 0.38, height: h * 0.14),
-    Paint()
-      ..color = ramp.shadow.withValues(alpha: 0.38)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.018),
-  );
+  // Bayangan dalam lembut di belakang leher (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    final neckShadowRect = Rect.fromCenter(
+      center: Offset(w * 0.50, h * 0.715),
+      width: w * 0.44,
+      height: h * 0.18,
+    );
+    canvas.drawOval(
+      neckShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            ramp.shadow.withValues(alpha: 0.38),
+            ramp.shadow.withValues(alpha: 0.0),
+          ],
+        ).createShader(neckShadowRect),
+    );
+  }
 }
 
 void _drawLongFlowBack(Canvas canvas, double w, double h, double s, ClayColorRamp ramp) {
@@ -357,13 +381,24 @@ void _drawBraid(
     canvas.translate(cx, cy);
     canvas.rotate(tilt);
 
-    // Bayangan celah di bawah tiap ruas kepang.
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(0, s * 0.009), width: segW * 1.02, height: segH * 1.02),
-      Paint()
-        ..color = ramp.shadow.withValues(alpha: 0.35)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.007),
-    );
+    // Bayangan celah di bawah tiap ruas kepang (RadialGradient tanpa MaskFilter.blur).
+    if (s > 60) {
+      final segShadowRect = Rect.fromCenter(
+        center: Offset(0, s * 0.009),
+        width: segW * 1.18,
+        height: segH * 1.18,
+      );
+      canvas.drawOval(
+        segShadowRect,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              ramp.shadow.withValues(alpha: 0.34),
+              ramp.shadow.withValues(alpha: 0.0),
+            ],
+          ).createShader(segShadowRect),
+      );
+    }
 
     final rect = Rect.fromCenter(center: Offset.zero, width: segW, height: segH);
     canvas.drawOval(rect, _clayHairPaint(rect, ramp, radius: 0.85));
@@ -404,17 +439,25 @@ void _drawHighPonytailBack(Canvas canvas, double w, double h, double s, ClayColo
   canvas.drawPath(tailPath, _clayHairPaint(tailPath.getBounds(), ramp, radius: 0.95));
   _drawHairRim(canvas, tailPath, s, ramp, alpha: 0.38);
 
-  // Kilau kecil pada lengkung ekor kuncir.
-  canvas.save();
-  canvas.translate(w * 0.77, h * 0.28);
-  canvas.rotate(0.55);
-  canvas.drawOval(
-    Rect.fromCenter(center: Offset.zero, width: w * 0.12, height: h * 0.030),
-    Paint()
-      ..color = Color.lerp(ramp.rim, Colors.white, 0.48)!.withValues(alpha: 0.40)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.005),
-  );
-  canvas.restore();
+  // Kilau kecil pada lengkung ekor kuncir (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    canvas.save();
+    canvas.translate(w * 0.77, h * 0.28);
+    canvas.rotate(0.55);
+    final sheenRect = Rect.fromCenter(center: Offset.zero, width: w * 0.14, height: h * 0.038);
+    final sheenColor = Color.lerp(ramp.rim, Colors.white, 0.48)!;
+    canvas.drawOval(
+      sheenRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            sheenColor.withValues(alpha: 0.40),
+            sheenColor.withValues(alpha: 0.0),
+          ],
+        ).createShader(sheenRect),
+    );
+    canvas.restore();
+  }
 
   _drawBackCrownBase(canvas, w, h, s, ramp, widthScale: 0.96);
 }
@@ -441,23 +484,42 @@ void _drawCuteBunBack(Canvas canvas, double w, double h, double s, ClayColorRamp
     width: w * 0.26,
     height: h * 0.20,
   );
-  canvas.drawOval(
-    bunRect.shift(Offset(0, s * 0.015)),
-    Paint()
-      ..color = ramp.shadow.withValues(alpha: 0.30)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.014),
-  );
+  if (s > 60) {
+    final bunShadowRect = bunRect.shift(Offset(0, s * 0.015)).inflate(s * 0.014);
+    canvas.drawOval(
+      bunShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            ramp.shadow.withValues(alpha: 0.30),
+            ramp.shadow.withValues(alpha: 0.0),
+          ],
+        ).createShader(bunShadowRect),
+    );
+  }
   final bunPath = Path()..addOval(bunRect);
   canvas.drawPath(bunPath, _clayHairPaint(bunRect, ramp, radius: 0.85));
   _drawHairRim(canvas, bunPath, s, ramp, alpha: 0.34);
 
-  // Sorotan bulat lembut di cepol.
-  canvas.drawOval(
-    Rect.fromCenter(center: Offset(w * 0.455, h * 0.088), width: w * 0.095, height: h * 0.045),
-    Paint()
-      ..color = Color.lerp(ramp.rim, Colors.white, 0.50)!.withValues(alpha: 0.44)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.005),
-  );
+  // Sorotan bulat lembut di cepol (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    final bunHlRect = Rect.fromCenter(
+      center: Offset(w * 0.455, h * 0.088),
+      width: w * 0.115,
+      height: h * 0.056,
+    );
+    final hlColor = Color.lerp(ramp.rim, Colors.white, 0.50)!;
+    canvas.drawOval(
+      bunHlRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            hlColor.withValues(alpha: 0.44),
+            hlColor.withValues(alpha: 0.0),
+          ],
+        ).createShader(bunHlRect),
+    );
+  }
 
   _drawBackCrownBase(canvas, w, h, s, ramp, widthScale: 0.95);
 }
@@ -749,19 +811,28 @@ void _drawFluffyCurlyFront(Canvas canvas, double w, double h, double s, ClayColo
   canvas.drawPath(path, _clayHairPaint(path.getBounds(), ramp, radius: 0.95));
   _drawHairRim(canvas, path, s, ramp, alpha: 0.30);
 
-  // Sorotan ikal lembut di tiap gumpalan atas.
-  for (final spot in const [
-    [0.46, 0.165, 0.046],
-    [0.34, 0.20, 0.036],
-    [0.59, 0.20, 0.034],
-  ]) {
-    canvas.drawCircle(
-      Offset(w * spot[0], h * spot[1]),
-      s * spot[2],
-      Paint()
-        ..color = Color.lerp(ramp.rim, Colors.white, 0.42)!.withValues(alpha: 0.24)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008),
-    );
+  // Sorotan ikal lembut di tiap gumpalan atas (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    final curlHlColor = Color.lerp(ramp.rim, Colors.white, 0.42)!;
+    for (final spot in const [
+      [0.46, 0.165, 0.056],
+      [0.34, 0.20, 0.044],
+      [0.59, 0.20, 0.042],
+    ]) {
+      final center = Offset(w * spot[0], h * spot[1]);
+      final r = s * spot[2];
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              curlHlColor.withValues(alpha: 0.26),
+              curlHlColor.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromCircle(center: center, radius: r)),
+      );
+    }
   }
 }
 

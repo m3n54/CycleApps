@@ -35,7 +35,53 @@ void drawAccessory(
   }
 }
 
+void _drawSoftStrokeShadow(
+  Canvas canvas,
+  void Function(Paint paint) draw, {
+  required double strokeWidth,
+  required Color color,
+  required double alpha,
+  StrokeCap strokeCap = StrokeCap.round,
+}) {
+  draw(
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 1.45
+      ..strokeCap = strokeCap
+      ..color = color.withValues(alpha: alpha * 0.42),
+  );
+  draw(
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = strokeCap
+      ..color = color.withValues(alpha: alpha * 0.72),
+  );
+}
+
+void _drawSoftOvalShadow(
+  Canvas canvas,
+  Rect rect, {
+  required Color color,
+  required double alpha,
+}) {
+  final expanded = rect.inflate(math.min(rect.width, rect.height) * 0.16);
+  canvas.drawOval(
+    expanded,
+    Paint()
+      ..shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: alpha),
+          color.withValues(alpha: alpha * 0.42),
+          color.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.58, 1.0],
+      ).createShader(expanded),
+  );
+}
+
 void _drawRoundGlasses(Canvas canvas, double w, double h, double s) {
+  final isThumb = s <= 60;
   final leftCenter = Offset(w * 0.405, h * 0.46);
   final rightCenter = Offset(w * 0.595, h * 0.46);
   final radius = s * 0.088;
@@ -49,36 +95,50 @@ void _drawRoundGlasses(Canvas canvas, double w, double h, double s) {
   canvas.drawLine(Offset(leftCenter.dx - radius, h * 0.448), Offset(w * 0.25, h * 0.432), armPaint);
   canvas.drawLine(Offset(rightCenter.dx + radius, h * 0.448), Offset(w * 0.75, h * 0.432), armPaint);
 
-  // Bayangan lembut bingkai di atas pipi.
-  final shadowPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.016
-    ..color = const Color(0xFF3E261E).withValues(alpha: 0.16)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008);
-  canvas.drawCircle(leftCenter.translate(0, s * 0.010), radius, shadowPaint);
-  canvas.drawCircle(rightCenter.translate(0, s * 0.010), radius, shadowPaint);
+  // Bayangan lembut bingkai di atas pipi (bebas MaskFilter.blur agar aman di Impeller).
+  if (!isThumb) {
+    final leftShadowCenter = leftCenter.translate(0, s * 0.010);
+    final rightShadowCenter = rightCenter.translate(0, s * 0.010);
+    _drawSoftStrokeShadow(
+      canvas,
+      (paint) {
+        canvas.drawCircle(leftShadowCenter, radius, paint);
+        canvas.drawCircle(rightShadowCenter, radius, paint);
+      },
+      strokeWidth: s * 0.016,
+      color: const Color(0xFF3E261E),
+      alpha: 0.16,
+    );
+  }
 
   // Lensa tipis frosted dan kilau kaca diagonal.
+  final lensTintPaint = Paint()
+    ..color = const Color(0xFFEAF4FF).withValues(alpha: 0.14);
   for (final center in [leftCenter, rightCenter]) {
     final lensRect = Rect.fromCircle(center: center, radius: radius);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(lensRect));
-    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFEAF4FF).withValues(alpha: 0.14));
-    _drawLensSheen(canvas, lensRect);
-    canvas.restore();
+    if (isThumb) {
+      canvas.drawCircle(center, radius, lensTintPaint);
+    } else {
+      canvas.save();
+      canvas.clipPath(Path()..addOval(lensRect));
+      canvas.drawCircle(center, radius, lensTintPaint);
+      _drawLensSheen(canvas, lensRect);
+      canvas.restore();
+    }
   }
 
   // Jembatan hidung dan bingkai perunggu hangat 3D.
   final frameRect = Rect.fromLTRB(w * 0.30, h * 0.36, w * 0.70, h * 0.56);
+  final frameShader = const LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFC99B78), Color(0xFF7B533E), Color(0xFF4A3124)],
+  ).createShader(frameRect);
   final framePaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = s * 0.0135
     ..strokeCap = StrokeCap.round
-    ..shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFC99B78), Color(0xFF7B533E), Color(0xFF4A3124)],
-    ).createShader(frameRect);
+    ..shader = frameShader;
 
   final leftInnerX = leftCenter.dx + radius;
   final rightInnerX = rightCenter.dx - radius;
@@ -97,11 +157,7 @@ void _drawRoundGlasses(Canvas canvas, double w, double h, double s) {
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * 0.0135
         ..strokeCap = StrokeCap.butt
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFC99B78), Color(0xFF7B533E), Color(0xFF4A3124)],
-        ).createShader(frameRect),
+        ..shader = frameShader,
     );
   }
   canvas.drawCircle(leftCenter, radius, framePaint);
@@ -109,6 +165,7 @@ void _drawRoundGlasses(Canvas canvas, double w, double h, double s) {
 }
 
 void _drawSquareGlasses(Canvas canvas, double w, double h, double s) {
+  final isThumb = s <= 60;
   final leftRect = Rect.fromCenter(center: Offset(w * 0.405, h * 0.46), width: s * 0.172, height: s * 0.142);
   final rightRect = Rect.fromCenter(center: Offset(w * 0.595, h * 0.46), width: s * 0.172, height: s * 0.142);
   final corner = Radius.circular(s * 0.038);
@@ -124,20 +181,33 @@ void _drawSquareGlasses(Canvas canvas, double w, double h, double s) {
   canvas.drawLine(Offset(leftRect.left, h * 0.440), Offset(w * 0.25, h * 0.428), armPaint);
   canvas.drawLine(Offset(rightRect.right, h * 0.440), Offset(w * 0.75, h * 0.428), armPaint);
 
-  final shadowPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.018
-    ..color = const Color(0xFF282026).withValues(alpha: 0.16)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008);
-  canvas.drawRRect(leftRRect.shift(Offset(0, s * 0.010)), shadowPaint);
-  canvas.drawRRect(rightRRect.shift(Offset(0, s * 0.010)), shadowPaint);
+  if (!isThumb) {
+    final shiftedLeft = leftRRect.shift(Offset(0, s * 0.010));
+    final shiftedRight = rightRRect.shift(Offset(0, s * 0.010));
+    _drawSoftStrokeShadow(
+      canvas,
+      (paint) {
+        canvas.drawRRect(shiftedLeft, paint);
+        canvas.drawRRect(shiftedRight, paint);
+      },
+      strokeWidth: s * 0.018,
+      color: const Color(0xFF282026),
+      alpha: 0.16,
+    );
+  }
 
+  final lensTintPaint = Paint()
+    ..color = const Color(0xFFEEF6FF).withValues(alpha: 0.14);
   for (final rrect in [leftRRect, rightRRect]) {
-    canvas.save();
-    canvas.clipRRect(rrect);
-    canvas.drawRRect(rrect, Paint()..color = const Color(0xFFEEF6FF).withValues(alpha: 0.14));
-    _drawLensSheen(canvas, rrect.outerRect);
-    canvas.restore();
+    if (isThumb) {
+      canvas.drawRRect(rrect, lensTintPaint);
+    } else {
+      canvas.save();
+      canvas.clipRRect(rrect);
+      canvas.drawRRect(rrect, lensTintPaint);
+      _drawLensSheen(canvas, rrect.outerRect);
+      canvas.restore();
+    }
   }
 
   final framePaint = Paint()
@@ -200,13 +270,15 @@ void _drawHairRibbon(
   canvas.translate(w * 0.675, h * 0.235);
   canvas.rotate(0.42);
 
-  // Bayangan lembut di atas rambut.
-  canvas.drawOval(
-    Rect.fromCenter(center: Offset(0, s * 0.015), width: w * 0.19, height: h * 0.115),
-    Paint()
-      ..color = const Color(0xFF2E1720).withValues(alpha: 0.24)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.014),
-  );
+  // Bayangan lembut di atas rambut (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    _drawSoftOvalShadow(
+      canvas,
+      Rect.fromCenter(center: Offset(0, s * 0.015), width: w * 0.19, height: h * 0.115),
+      color: const Color(0xFF2E1720),
+      alpha: 0.24,
+    );
+  }
 
   // Ekor pita melambai lembut.
   for (final side in const [-1, 1]) {
@@ -327,31 +399,35 @@ void _drawBeanieHat(
       ).createShader(dome.getBounds()),
   );
 
-  canvas.save();
-  canvas.clipPath(dome);
-  for (var i = 0; i < 10; i++) {
-    final x = w * (0.27 + i * 0.051);
-    canvas.drawLine(
-      Offset(x, h * 0.105),
-      Offset(x, h * 0.31),
-      Paint()
-        ..strokeWidth = s * 0.006
-        ..color = ramp.shadow.withValues(alpha: 0.22),
-    );
+  final isThumb = s <= 60;
+  if (!isThumb) {
+    canvas.save();
+    canvas.clipPath(dome);
+    final domeRibPaint = Paint()
+      ..strokeWidth = s * 0.006
+      ..color = ramp.shadow.withValues(alpha: 0.22);
+    for (var i = 0; i < 10; i++) {
+      final x = w * (0.27 + i * 0.051);
+      canvas.drawLine(Offset(x, h * 0.105), Offset(x, h * 0.31), domeRibPaint);
+    }
+    canvas.restore();
   }
-  canvas.restore();
 
-  // Bayangan kontak lipatan beanie ke rambut dan dahi.
+  // Bayangan kontak lipatan beanie ke rambut dan dahi (tanpa MaskFilter.blur).
   final cuffRect = RRect.fromRectAndRadius(
     Rect.fromLTRB(w * 0.205, h * 0.262, w * 0.795, h * 0.342),
     Radius.circular(s * 0.036),
   );
-  canvas.drawRRect(
-    cuffRect.shift(Offset(0, s * 0.015)),
-    Paint()
-      ..color = const Color(0xFF281918).withValues(alpha: 0.24)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.015),
-  );
+  if (!isThumb) {
+    canvas.drawRRect(
+      cuffRect.shift(Offset(0, s * 0.016)).inflate(s * 0.008),
+      Paint()..color = const Color(0xFF281918).withValues(alpha: 0.10),
+    );
+    canvas.drawRRect(
+      cuffRect.shift(Offset(0, s * 0.012)),
+      Paint()..color = const Color(0xFF281918).withValues(alpha: 0.16),
+    );
+  }
   canvas.drawRRect(
     cuffRect,
     Paint()
@@ -364,19 +440,18 @@ void _drawBeanieHat(
   );
 
   // Garis rajut vertikal pada lipatan cuff.
-  canvas.save();
-  canvas.clipRRect(cuffRect);
-  for (var i = 0; i < 15; i++) {
-    final x = w * (0.235 + i * 0.038);
-    canvas.drawLine(
-      Offset(x, h * 0.260),
-      Offset(x, h * 0.344),
-      Paint()
-        ..strokeWidth = s * 0.0055
-        ..color = ramp.shadow.withValues(alpha: 0.26),
-    );
+  if (!isThumb) {
+    canvas.save();
+    canvas.clipRRect(cuffRect);
+    final cuffRibPaint = Paint()
+      ..strokeWidth = s * 0.0055
+      ..color = ramp.shadow.withValues(alpha: 0.26);
+    for (var i = 0; i < 15; i++) {
+      final x = w * (0.235 + i * 0.038);
+      canvas.drawLine(Offset(x, h * 0.260), Offset(x, h * 0.344), cuffRibPaint);
+    }
+    canvas.restore();
   }
-  canvas.restore();
 
   // Label kain mungil di sisi kanan cuff.
   final tagRect = RRect.fromRectAndRadius(
@@ -415,20 +490,22 @@ void _drawHeadband(
           rim: Color(0xFFFFECF2),
         );
 
+  final isThumb = s <= 60;
   final bandArc = Path()
     ..moveTo(w * 0.245, h * 0.415)
     ..cubicTo(w * 0.265, h * 0.16, w * 0.735, h * 0.16, w * 0.755, h * 0.415);
 
-  // Bayangan lembut di atas rambut.
-  canvas.drawPath(
-    bandArc.shift(Offset(0, s * 0.014)),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.056
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFF2E1720).withValues(alpha: 0.20)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012),
-  );
+  // Bayangan lembut di atas rambut (2 lapis stroke halus tanpa MaskFilter.blur).
+  if (!isThumb) {
+    final shadowArc = bandArc.shift(Offset(0, s * 0.014));
+    _drawSoftStrokeShadow(
+      canvas,
+      (paint) => canvas.drawPath(shadowArc, paint),
+      strokeWidth: s * 0.056,
+      color: const Color(0xFF2E1720),
+      alpha: 0.20,
+    );
+  }
 
   // Tubuh bando empuk 3D.
   canvas.drawPath(
@@ -447,12 +524,14 @@ void _drawHeadband(
 
   // Lipatan simpul lembut di puncak bando.
   final twistCenter = Offset(w * 0.50, h * 0.214);
-  canvas.drawOval(
-    Rect.fromCenter(center: twistCenter.translate(0, s * 0.006), width: w * 0.078, height: h * 0.048),
-    Paint()
-      ..color = ramp.shadow.withValues(alpha: 0.28)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.007),
-  );
+  if (!isThumb) {
+    _drawSoftOvalShadow(
+      canvas,
+      Rect.fromCenter(center: twistCenter.translate(0, s * 0.006), width: w * 0.078, height: h * 0.048),
+      color: ramp.shadow,
+      alpha: 0.28,
+    );
+  }
   canvas.drawOval(
     Rect.fromCenter(center: twistCenter, width: w * 0.074, height: h * 0.044),
     Paint()
@@ -462,34 +541,45 @@ void _drawHeadband(
       ).createShader(Rect.fromCenter(center: twistCenter, width: w * 0.074, height: h * 0.044)),
   );
 
-  // Sorotan kilau melengkung di puncak kiri bando.
-  final sheenArc = Path()
-    ..moveTo(w * 0.34, h * 0.238)
-    ..quadraticBezierTo(w * 0.46, h * 0.176, w * 0.58, h * 0.204);
-  canvas.drawPath(
-    sheenArc,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.012
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.56)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.004),
-  );
+  // Sorotan kilau melengkung di puncak kiri bando (bebas MaskFilter.blur).
+  if (!isThumb) {
+    final sheenArc = Path()
+      ..moveTo(w * 0.34, h * 0.238)
+      ..quadraticBezierTo(w * 0.46, h * 0.176, w * 0.58, h * 0.204);
+    canvas.drawPath(
+      sheenArc,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.014
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.24),
+    );
+    canvas.drawPath(
+      sheenArc,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.008
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.46),
+    );
+  }
 }
 
 void _drawTinyEarrings(Canvas canvas, double w, double h, double s) {
+  final isThumb = s <= 60;
   for (final cx in const [0.245, 0.755]) {
     final center = Offset(w * cx, h * 0.515);
     final pearlR = s * 0.020;
 
-    // Bayangan tipis pada cuping telinga.
-    canvas.drawCircle(
-      center.translate(0, s * 0.006),
-      pearlR * 1.16,
-      Paint()
-        ..color = const Color(0xFF47251D).withValues(alpha: 0.26)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.006),
-    );
+    // Bayangan tipis pada cuping telinga (RadialGradient tanpa MaskFilter.blur).
+    if (!isThumb) {
+      _drawSoftOvalShadow(
+        canvas,
+        Rect.fromCircle(center: center.translate(0, s * 0.006), radius: pearlR * 1.24),
+        color: const Color(0xFF47251D),
+        alpha: 0.26,
+      );
+    }
     // Dudukan emas hangat.
     canvas.drawCircle(
       center,

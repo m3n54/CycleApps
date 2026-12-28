@@ -64,14 +64,25 @@ void _drawNeck(Canvas canvas, double w, double h, double s, ClayColorRamp skinRa
       ).createShader(neckRect),
   );
 
-  // Bayangan kontak lembut dari dagu ke permukaan leher.
+  // Bayangan kontak lembut dari dagu ke permukaan leher (RadialGradient tanpa MaskFilter.blur).
   canvas.save();
   canvas.clipPath(neckPath);
+  final chinShadowRect = Rect.fromCenter(
+    center: Offset(w * 0.505, h * 0.688),
+    width: w * 0.25,
+    height: h * 0.135,
+  );
   canvas.drawOval(
-    Rect.fromCenter(center: Offset(w * 0.505, h * 0.688), width: w * 0.21, height: h * 0.105),
+    chinShadowRect,
     Paint()
-      ..color = skinRamp.shadow.withValues(alpha: 0.72)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.015),
+      ..shader = RadialGradient(
+        colors: [
+          skinRamp.shadow.withValues(alpha: 0.72),
+          skinRamp.shadow.withValues(alpha: 0.34),
+          skinRamp.shadow.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.60, 1.0],
+      ).createShader(chinShadowRect),
   );
   canvas.restore();
 }
@@ -125,36 +136,39 @@ void _drawTorsoVolume(
       ).createShader(bounds),
   );
 
-  // Kontur bayangan lengan dan rim-light halus agar torso terasa bulat 3D.
-  canvas.save();
-  canvas.clipPath(torsoPath);
-  final creasePaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.014
-    ..strokeCap = StrokeCap.round
-    ..color = outfitRamp.shadow.withValues(alpha: 0.30)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008);
-  canvas.drawPath(
-    Path()
+  // Kontur bayangan lengan dan rim-light halus agar torso terasa bulat 3D (tanpa MaskFilter.blur).
+  if (s > 60) {
+    canvas.save();
+    canvas.clipPath(torsoPath);
+    final leftCrease = Path()
       ..moveTo(w * 0.285, h * 0.885)
-      ..quadraticBezierTo(w * 0.275, h * 0.96, w * 0.285, h * 1.06),
-    creasePaint,
-  );
-  canvas.drawPath(
-    Path()
+      ..quadraticBezierTo(w * 0.275, h * 0.96, w * 0.285, h * 1.06);
+    final rightCrease = Path()
       ..moveTo(w * 0.715, h * 0.885)
-      ..quadraticBezierTo(w * 0.725, h * 0.96, w * 0.715, h * 1.06),
-    creasePaint,
-  );
-  canvas.drawPath(
-    torsoPath,
-    Paint()
+      ..quadraticBezierTo(w * 0.725, h * 0.96, w * 0.715, h * 1.06);
+    final creaseOuter = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = s * 0.022
-      ..color = outfitRamp.rim.withValues(alpha: 0.28)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.010),
-  );
-  canvas.restore();
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.11);
+    final creaseInner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.012
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.20);
+    canvas.drawPath(leftCrease, creaseOuter);
+    canvas.drawPath(rightCrease, creaseOuter);
+    canvas.drawPath(leftCrease, creaseInner);
+    canvas.drawPath(rightCrease, creaseInner);
+    canvas.drawPath(
+      torsoPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.016
+        ..color = outfitRamp.rim.withValues(alpha: 0.18),
+    );
+    canvas.restore();
+  }
 }
 
 void _drawExposedCollarSkin(
@@ -174,20 +188,27 @@ void _drawExposedCollarSkin(
         stops: const [0.0, 0.55, 1.0],
       ).createShader(bounds),
   );
-  // Bayangan lembut di tepi atas kulit leher terbuka.
-  canvas.save();
-  canvas.clipPath(skinPatch);
-  canvas.drawOval(
-    Rect.fromCenter(
+  // Bayangan lembut di tepi atas kulit leher terbuka (RadialGradient tanpa MaskFilter.blur).
+  if (s > 60) {
+    canvas.save();
+    canvas.clipPath(skinPatch);
+    final topShadowRect = Rect.fromCenter(
       center: Offset(bounds.center.dx, bounds.top - s * 0.010),
-      width: bounds.width * 1.15,
-      height: bounds.height * 0.72,
-    ),
-    Paint()
-      ..color = skinRamp.shadow.withValues(alpha: 0.45)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012),
-  );
-  canvas.restore();
+      width: bounds.width * 1.30,
+      height: bounds.height * 0.92,
+    );
+    canvas.drawOval(
+      topShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            skinRamp.shadow.withValues(alpha: 0.45),
+            skinRamp.shadow.withValues(alpha: 0.0),
+          ],
+        ).createShader(topShadowRect),
+    );
+    canvas.restore();
+  }
 }
 
 void _drawKnitSweaterDetail(
@@ -199,34 +220,41 @@ void _drawKnitSweaterDetail(
   ClayColorRamp outfitRamp,
 ) {
   // Alur rajutan vertikal halus di tubuh sweter.
-  canvas.save();
-  canvas.clipPath(torsoPath);
-  final ribShadow = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.0055
-    ..color = outfitRamp.shadow.withValues(alpha: 0.20);
-  final ribLight = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.004
-    ..color = outfitRamp.rim.withValues(alpha: 0.22);
-  for (var i = 0; i < 11; i++) {
-    final x = w * (0.19 + i * 0.062);
-    canvas.drawLine(Offset(x, h * 0.76), Offset(x, h * 1.06), ribShadow);
-    canvas.drawLine(Offset(x + s * 0.007, h * 0.76), Offset(x + s * 0.007, h * 1.06), ribLight);
+  final isThumb = s <= 60;
+  if (!isThumb) {
+    canvas.save();
+    canvas.clipPath(torsoPath);
+    final ribShadow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.0055
+      ..color = outfitRamp.shadow.withValues(alpha: 0.20);
+    final ribLight = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.004
+      ..color = outfitRamp.rim.withValues(alpha: 0.22);
+    for (var i = 0; i < 11; i++) {
+      final x = w * (0.19 + i * 0.062);
+      canvas.drawLine(Offset(x, h * 0.76), Offset(x, h * 1.06), ribShadow);
+      canvas.drawLine(Offset(x + s * 0.007, h * 0.76), Offset(x + s * 0.007, h * 1.06), ribLight);
+    }
+    canvas.restore();
   }
-  canvas.restore();
 
-  // Kerah turtleneck lipat tebal dengan bayangan bawah.
+  // Kerah turtleneck lipat tebal dengan bayangan bawah (tanpa MaskFilter.blur).
   final collarRect = RRect.fromRectAndRadius(
     Rect.fromCenter(center: Offset(w * 0.50, h * 0.752), width: w * 0.215, height: h * 0.095),
     Radius.circular(s * 0.042),
   );
-  canvas.drawRRect(
-    collarRect.shift(Offset(0, s * 0.012)),
-    Paint()
-      ..color = outfitRamp.shadow.withValues(alpha: 0.36)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.013),
-  );
+  if (!isThumb) {
+    canvas.drawRRect(
+      collarRect.shift(Offset(0, s * 0.013)).inflate(s * 0.007),
+      Paint()..color = outfitRamp.shadow.withValues(alpha: 0.14),
+    );
+    canvas.drawRRect(
+      collarRect.shift(Offset(0, s * 0.010)),
+      Paint()..color = outfitRamp.shadow.withValues(alpha: 0.24),
+    );
+  }
   canvas.drawRRect(
     collarRect,
     Paint()
@@ -239,19 +267,18 @@ void _drawKnitSweaterDetail(
   );
 
   // Garis rajut kerah.
-  canvas.save();
-  canvas.clipRRect(collarRect);
-  for (var i = 0; i < 9; i++) {
-    final x = w * (0.415 + i * 0.021);
-    canvas.drawLine(
-      Offset(x, h * 0.705),
-      Offset(x, h * 0.805),
-      Paint()
-        ..strokeWidth = s * 0.0045
-        ..color = outfitRamp.shadow.withValues(alpha: 0.24),
-    );
+  if (!isThumb) {
+    canvas.save();
+    canvas.clipRRect(collarRect);
+    final collarRibPaint = Paint()
+      ..strokeWidth = s * 0.0045
+      ..color = outfitRamp.shadow.withValues(alpha: 0.24);
+    for (var i = 0; i < 9; i++) {
+      final x = w * (0.415 + i * 0.021);
+      canvas.drawLine(Offset(x, h * 0.705), Offset(x, h * 0.805), collarRibPaint);
+    }
+    canvas.restore();
   }
-  canvas.restore();
 }
 
 void _drawCasualTeeDetail(
@@ -302,12 +329,19 @@ void _drawHoodBackRoll(
     width: w * 0.38,
     height: h * 0.145,
   );
-  canvas.drawOval(
-    rollRect.shift(Offset(0, s * 0.008)),
-    Paint()
-      ..color = outfitRamp.shadow.withValues(alpha: 0.32)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012),
-  );
+  if (s > 60) {
+    final rollShadowRect = rollRect.shift(Offset(0, s * 0.008)).inflate(s * 0.014);
+    canvas.drawOval(
+      rollShadowRect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            outfitRamp.shadow.withValues(alpha: 0.32),
+            outfitRamp.shadow.withValues(alpha: 0.0),
+          ],
+        ).createShader(rollShadowRect),
+    );
+  }
   canvas.drawOval(
     rollRect,
     Paint()
@@ -348,14 +382,24 @@ void _drawCozyHoodieDetail(
     ..moveTo(w * 0.61, h * 0.742)
     ..quadraticBezierTo(w * 0.54, h * 0.835, w * 0.475, h * 0.825);
 
-  final foldShadow = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.044
-    ..strokeCap = StrokeCap.round
-    ..color = outfitRamp.shadow.withValues(alpha: 0.36)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.010);
-  canvas.drawPath(leftFold.shift(Offset(0, s * 0.008)), foldShadow);
-  canvas.drawPath(rightFold.shift(Offset(0, s * 0.008)), foldShadow);
+  if (s > 60) {
+    final foldShadowOuter = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.056
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.14);
+    final foldShadowInner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.044
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.24);
+    final shiftedLeft = leftFold.shift(Offset(0, s * 0.008));
+    final shiftedRight = rightFold.shift(Offset(0, s * 0.008));
+    canvas.drawPath(shiftedLeft, foldShadowOuter);
+    canvas.drawPath(shiftedRight, foldShadowOuter);
+    canvas.drawPath(shiftedLeft, foldShadowInner);
+    canvas.drawPath(shiftedRight, foldShadowInner);
+  }
   canvas.drawPath(rightFold, foldPaint..color = Color.lerp(outfitRamp.base, outfitRamp.highlight, 0.22)!);
   canvas.drawPath(leftFold, foldPaint..color = Color.lerp(outfitRamp.base, outfitRamp.highlight, 0.38)!);
 
@@ -388,15 +432,16 @@ void _drawCozyHoodieDetail(
         endX,
         endY,
       );
-    canvas.drawPath(
-      cord.shift(Offset(s * 0.004, s * 0.006)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * 0.014
-        ..strokeCap = StrokeCap.round
-        ..color = outfitRamp.shadow.withValues(alpha: 0.30)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.006),
-    );
+    if (s > 60) {
+      canvas.drawPath(
+        cord.shift(Offset(s * 0.004, s * 0.006)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.018
+          ..strokeCap = StrokeCap.round
+          ..color = outfitRamp.shadow.withValues(alpha: 0.18),
+      );
+    }
     canvas.drawPath(
       cord,
       Paint()
@@ -466,18 +511,27 @@ void _drawCardiganDetail(
   final rightEdge = Path()
     ..moveTo(w * 0.62, h * 0.725)
     ..quadraticBezierTo(w * 0.565, h * 0.86, w * 0.545, h * 1.06);
-  final shadowPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = s * 0.030
-    ..color = outfitRamp.shadow.withValues(alpha: 0.32)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.008);
+  if (s > 60) {
+    final shadowOuter = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.040
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.12);
+    final shadowInner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.032
+      ..strokeCap = StrokeCap.round
+      ..color = outfitRamp.shadow.withValues(alpha: 0.22);
+    canvas.drawPath(leftEdge, shadowOuter);
+    canvas.drawPath(rightEdge, shadowOuter);
+    canvas.drawPath(leftEdge, shadowInner);
+    canvas.drawPath(rightEdge, shadowInner);
+  }
   final placketPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeWidth = s * 0.026
     ..strokeCap = StrokeCap.round
     ..color = Color.lerp(outfitRamp.base, outfitRamp.highlight, 0.30)!;
-  canvas.drawPath(leftEdge, shadowPaint);
-  canvas.drawPath(rightEdge, shadowPaint);
   canvas.drawPath(leftEdge, placketPaint);
   canvas.drawPath(rightEdge, placketPaint);
   canvas.restore();
@@ -531,11 +585,16 @@ void _drawCollaredShirtDetail(
     ..lineTo(w * 0.625, h * 0.770)
     ..close();
 
-  final collarShadow = Paint()
-    ..color = outfitRamp.shadow.withValues(alpha: 0.50)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.010);
-  canvas.drawPath(leftCollar.shift(Offset(0, s * 0.012)), collarShadow);
-  canvas.drawPath(rightCollar.shift(Offset(0, s * 0.012)), collarShadow);
+  if (s > 60) {
+    final collarShadowOuter = Paint()
+      ..color = outfitRamp.shadow.withValues(alpha: 0.16);
+    final collarShadowInner = Paint()
+      ..color = outfitRamp.shadow.withValues(alpha: 0.28);
+    canvas.drawPath(leftCollar.shift(Offset(0, s * 0.015)), collarShadowOuter);
+    canvas.drawPath(rightCollar.shift(Offset(0, s * 0.015)), collarShadowOuter);
+    canvas.drawPath(leftCollar.shift(Offset(0, s * 0.009)), collarShadowInner);
+    canvas.drawPath(rightCollar.shift(Offset(0, s * 0.009)), collarShadowInner);
+  }
 
   final collarFill = Color.lerp(outfitRamp.highlight, Colors.white, 0.26)!;
   final collarEdge = Paint()
@@ -570,13 +629,21 @@ void _drawCollaredShirtDetail(
 }
 
 void _drawClayButton(Canvas canvas, Offset center, double radius, Color color) {
-  canvas.drawCircle(
-    center.translate(0, radius * 0.35),
-    radius * 1.05,
-    Paint()
-      ..color = const Color(0xFF2B1B15).withValues(alpha: 0.24)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.55),
-  );
+  if (radius >= 1.0) {
+    final shadowCenter = center.translate(0, radius * 0.35);
+    final shadowR = radius * 1.32;
+    canvas.drawCircle(
+      shadowCenter,
+      shadowR,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFF2B1B15).withValues(alpha: 0.26),
+            const Color(0xFF2B1B15).withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: shadowCenter, radius: shadowR)),
+    );
+  }
   final rect = Rect.fromCircle(center: center, radius: radius);
   canvas.drawCircle(
     center,

@@ -344,16 +344,30 @@ class ProfileRepository {
     required AvatarConfig maleAvatar,
     required String mascotCustomName,
     required MascotVoiceStyle mascotVoiceStyle,
+    bool updateFemale = true,
+    bool updateMale = true,
+    bool updateMascotName = true,
+    bool updateVoiceStyle = true,
   }) {
-    final sanitizedName = _sanitizeMascotName(mascotCustomName);
-    return _profile(profileId).update({
-      'femaleAvatarConfig': femaleAvatar.toMap(),
-      'maleAvatarConfig': maleAvatar.toMap(),
-      'mascotCustomName': sanitizedName,
-      'mascotVoiceStyle': mascotVoiceStyle.name,
-      'selectedMascot': MascotCharacter.fromStorageKey(femaleAvatar.basePreset).name,
-      'partnerAvatar': PartnerAvatar.fromStorageKey(maleAvatar.basePreset).name,
-    });
+    final updates = <String, dynamic>{};
+    if (updateFemale) {
+      updates['femaleAvatarConfig'] = femaleAvatar.toMap();
+      updates['selectedMascot'] =
+          MascotCharacter.fromStorageKey(femaleAvatar.basePreset).name;
+    }
+    if (updateMale) {
+      updates['maleAvatarConfig'] = maleAvatar.toMap();
+      updates['partnerAvatar'] =
+          PartnerAvatar.fromStorageKey(maleAvatar.basePreset).name;
+    }
+    if (updateMascotName) {
+      updates['mascotCustomName'] = _sanitizeMascotName(mascotCustomName);
+    }
+    if (updateVoiceStyle) {
+      updates['mascotVoiceStyle'] = mascotVoiceStyle.name;
+    }
+    if (updates.isEmpty) return Future<void>.value();
+    return _profile(profileId).update(updates);
   }
 
   Future<void> updateCoupleMetadata({
