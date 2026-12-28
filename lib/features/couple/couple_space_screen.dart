@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,7 +52,9 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
             )
             .catchError((Object e) {
           _markedIds.removeAll(pendingIds);
-          debugPrint('Gagal menandai pesan pasangan terbaca: $e');
+          if (kDebugMode) {
+            debugPrint('Gagal menandai pesan pasangan terbaca: $e');
+          }
           return 0;
         }),
       );
@@ -83,9 +86,21 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              appErrorMessage(err),
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  appErrorMessage(err),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('coupleSpaceRetryBtn'),
+                  onPressed: () => ref.invalidate(activeProfileProvider),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Coba Lagi'),
+                ),
+              ],
             ),
           ),
         ),
@@ -155,6 +170,7 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: CycleColors.primary,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

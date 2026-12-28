@@ -84,17 +84,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
             customNote: note.isNotEmpty ? note : null,
           );
 
+      if (!mounted) return;
       _noteController.clear();
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${sticker.emoji} Perhatian manis terkirim!'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${sticker.emoji} Perhatian manis terkirim!'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -141,17 +140,16 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
             customNote: null,
           );
 
+      if (!mounted) return;
       _noteController.clear();
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('💌 Pesan manis terkirim!'),
-            duration: Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('💌 Pesan manis terkirim!'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -300,7 +298,6 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
                 if (isCustom) {
                   return GestureDetector(
                     key: Key('sticker_chip_${sticker.id}'),
-                    onTap: _isSending ? null : () => _sendSticker(sticker),
                     onLongPress: () => _confirmDeleteSticker(sticker),
                     child: InputChip(
                       avatar: Text(
@@ -311,7 +308,6 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
                         _chipLabel(sticker),
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                       ),
-                      tooltip: sticker.text,
                       backgroundColor: isDark
                           ? CycleColors.primary.withValues(alpha: 0.15)
                           : CycleColors.primary.withValues(alpha: 0.08),
@@ -322,6 +318,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      onPressed: _isSending ? null : () => _sendSticker(sticker),
                       onDeleted: () => _confirmDeleteSticker(sticker),
                       deleteIcon: const Icon(Icons.close_rounded, size: 14),
                       deleteButtonTooltipMessage: 'Hapus stiker',

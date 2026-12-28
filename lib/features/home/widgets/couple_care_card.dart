@@ -116,13 +116,13 @@ class CoupleCareCard extends StatelessWidget {
                     ),
                   ),
                   selected: activeSignal == signal,
-                  selectedColor: CycleColors.secondary,
+                  selectedColor: CycleColors.primary,
                   backgroundColor: isDark
                       ? CycleColors.backgroundDark
                       : CycleColors.backgroundLight,
                   side: BorderSide(
                     color: activeSignal == signal
-                        ? CycleColors.secondary
+                        ? CycleColors.primary
                         : borderColor,
                   ),
                   onSelected: (_) => onSelectSignal(

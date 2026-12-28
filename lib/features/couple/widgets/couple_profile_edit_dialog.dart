@@ -17,12 +17,12 @@ class CoupleProfileEditDialog extends ConsumerStatefulWidget {
   final CycleProfile profile;
 
   static Future<void> show(BuildContext context, CycleProfile profile) async {
-    final shouldOpenStudio = await showDialog<bool>(
+    final studioProfile = await showDialog<CycleProfile?>(
       context: context,
       builder: (_) => CoupleProfileEditDialog(profile: profile),
     );
-    if (shouldOpenStudio == true && context.mounted) {
-      await AvatarStudioScreen.open(context, profile: profile);
+    if (studioProfile != null && context.mounted) {
+      await AvatarStudioScreen.open(context, profile: studioProfile);
     }
   }
 
@@ -74,8 +74,9 @@ class _CoupleProfileEditDialogState
             anniversaryDate: _selectedDate,
           );
       if (mounted) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger?.showSnackBar(
           const SnackBar(
             content: Text('Profil pasangan berhasil diperbarui! 💕'),
             duration: Duration(seconds: 2),
@@ -113,7 +114,9 @@ class _CoupleProfileEditDialogState
     final ownerFieldLabel =
         isOwner ? 'Nama Kamu (Pemilik Siklus)' : 'Nama Pasangan (Pemilik Siklus)';
 
-    return AlertDialog(
+    return PopScope(
+      canPop: !_isSaving,
+      child: AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Row(
         children: [
@@ -262,6 +265,7 @@ class _CoupleProfileEditDialogState
           onPressed: _isSaving ? null : _save,
           style: FilledButton.styleFrom(
             backgroundColor: CycleColors.primary,
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: _isSaving
@@ -273,6 +277,7 @@ class _CoupleProfileEditDialogState
               : const Text('Simpan'),
         ),
       ],
+      ),
     );
   }
 
@@ -286,7 +291,13 @@ class _CoupleProfileEditDialogState
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: const Key('openAvatarStudioFromDialogBtn'),
-        onTap: _isSaving ? null : () => Navigator.of(context).pop(true),
+        onTap: _isSaving
+            ? null
+            : () {
+                final latest =
+                    ref.read(activeProfileProvider).valueOrNull ?? widget.profile;
+                Navigator.of(context).pop<CycleProfile?>(latest);
+              },
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

@@ -9,7 +9,7 @@ import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
 import '../../common/widgets/clay_avatar/clay_avatar_view.dart';
 
-class LoveTimelineCard extends ConsumerWidget {
+class LoveTimelineCard extends ConsumerStatefulWidget {
   const LoveTimelineCard({
     super.key,
     required this.interaction,
@@ -22,6 +22,18 @@ class LoveTimelineCard extends ConsumerWidget {
   final CycleProfile profile;
   final String? currentUid;
   final List<CustomCoupleSticker>? replyStickers;
+
+  @override
+  ConsumerState<LoveTimelineCard> createState() => _LoveTimelineCardState();
+}
+
+class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
+  bool _isReplying = false;
+
+  CoupleInteraction get interaction => widget.interaction;
+  CycleProfile get profile => widget.profile;
+  String? get currentUid => widget.currentUid;
+  List<CustomCoupleSticker>? get replyStickers => widget.replyStickers;
 
   String _formatTime(DateTime dt, DateTime now) {
     final localDt = dt.toLocal();
@@ -46,6 +58,8 @@ class LoveTimelineCard extends ConsumerWidget {
     WidgetRef ref,
     CustomCoupleSticker replySticker,
   ) async {
+    if (_isReplying) return;
+    setState(() => _isReplying = true);
     try {
       await ref.read(profileRepositoryProvider).replyInteraction(
             profileId: profile.id,
@@ -54,8 +68,8 @@ class LoveTimelineCard extends ConsumerWidget {
             replyText: replySticker.text,
           );
 
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
           SnackBar(
             content: Text('${replySticker.emoji} Balasan manis terkirim!'),
             duration: const Duration(seconds: 2),
@@ -64,15 +78,19 @@ class LoveTimelineCard extends ConsumerWidget {
         );
       }
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
           SnackBar(
             content: Text(
               appErrorMessage(e, fallback: 'Gagal mengirim balasan. Coba lagi.'),
             ),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            backgroundColor: Theme.of(this.context).colorScheme.error,
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isReplying = false);
       }
     }
   }
@@ -136,12 +154,13 @@ class LoveTimelineCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final resolvedUid = currentUid ?? ref.watch(authStateProvider).valueOrNull?.uid;
     final now = ref.watch(clockProvider)();
     final isMe = interaction.senderUid == resolvedUid;
     final isSenderOwner = interaction.senderUid == profile.ownerUid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
     final senderAvatar = isSenderOwner
         ? profile.resolvedFemaleAvatar
         : profile.resolvedMaleAvatar;
@@ -196,7 +215,7 @@ class LoveTimelineCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isMe ? 'Kamu' : interaction.senderName,
+                      senderDisplayName,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -316,10 +335,10 @@ class LoveTimelineCard extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.reply_rounded,
                         size: 14,
-                        color: CycleColors.primary,
+                        color: primary,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -327,7 +346,7 @@ class LoveTimelineCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: CycleColors.primary.withValues(alpha: 0.9),
+                          color: primary,
                         ),
                       ),
                       const Spacer(),
@@ -366,12 +385,12 @@ class LoveTimelineCard extends ConsumerWidget {
           ] else if (!isMe) ...[
             // 1-tap quick reply chip row if recipient hasn't replied yet
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Kirim Balasan Cepat: ✨',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: CycleColors.primary,
+                color: primary,
               ),
             ),
             const SizedBox(height: 6),
@@ -411,8 +430,9 @@ class LoveTimelineCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        onPressed: () =>
-                            _handleReply(context, ref, replySticker),
+                        onPressed: _isReplying
+                            ? null
+                            : () => _handleReply(context, ref, replySticker),
                         onDeleted: () => _confirmDeleteReplySticker(
                           context,
                           ref,
@@ -446,7 +466,9 @@ class LoveTimelineCard extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    onPressed: () => _handleReply(context, ref, replySticker),
+                    onPressed: _isReplying
+                        ? null
+                        : () => _handleReply(context, ref, replySticker),
                   );
                 },
               ),

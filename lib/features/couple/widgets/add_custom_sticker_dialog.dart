@@ -99,7 +99,9 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Dialog(
+    return PopScope(
+      canPop: !_isSaving,
+      child: Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       backgroundColor: isDark ? CycleColors.surfaceDark : Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -134,9 +136,9 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    tooltip: 'Tutup',
+                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                   ),
                 ],
               ),
@@ -274,6 +276,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                     onPressed: _isSaving ? null : _handleSave,
                     style: FilledButton.styleFrom(
                       backgroundColor: CycleColors.primary,
+                      foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -296,6 +299,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -246,7 +246,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.edit_note_rounded, size: 18, color: CycleColors.primary),
+                            Icon(
+                              Icons.edit_note_rounded,
+                              size: 18,
+                              color: CycleColors.adaptivePrimary(context),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(

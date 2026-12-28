@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,9 +30,14 @@ import 'widgets/in_app_update_dialog.dart';
 import 'widgets/update_banner_card.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key, this.onOpenCoupleSpace});
+  const HomeScreen({
+    super.key,
+    this.onOpenCoupleSpace,
+    this.isVisible = true,
+  });
 
   final VoidCallback? onOpenCoupleSpace;
+  final bool isVisible;
 
   void _openTodayLog(BuildContext context, DateTime today) {
     Navigator.of(context).push(
@@ -54,7 +60,8 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _showMutationError(ScaffoldMessengerState? messenger, String fallback) {
-    messenger?.showSnackBar(
+    if (messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(
       SnackBar(
         content: Text(fallback),
         behavior: SnackBarBehavior.floating,
@@ -82,7 +89,7 @@ class HomeScreen extends ConsumerWidget {
             missionId: missionId,
           )
           .catchError((Object e) {
-        debugPrint('Gagal menyimpan checklist self-care: $e');
+        if (kDebugMode) debugPrint('Gagal menyimpan checklist self-care: $e');
         _showMutationError(messenger, 'Gagal menyimpan checklist self-care. Coba lagi.');
       }),
     );
@@ -101,7 +108,7 @@ class HomeScreen extends ConsumerWidget {
           .read(profileRepositoryProvider)
           .sendSignal(profileId: profileId, signal: signal)
           .catchError((Object e) {
-        debugPrint('Gagal mengirim kode pasangan: $e');
+        if (kDebugMode) debugPrint('Gagal mengirim kode pasangan: $e');
         _showMutationError(messenger, 'Gagal mengirim kode pasangan. Coba lagi.');
       }),
     );
@@ -120,7 +127,7 @@ class HomeScreen extends ConsumerWidget {
           .read(profileRepositoryProvider)
           .sendReaction(profileId: profileId, reaction: reaction)
           .catchError((Object e) {
-        debugPrint('Gagal mengirim balasan pasangan: $e');
+        if (kDebugMode) debugPrint('Gagal mengirim balasan pasangan: $e');
         _showMutationError(messenger, 'Gagal mengirim balasan pasangan. Coba lagi.');
       }),
     );
@@ -167,9 +174,11 @@ class HomeScreen extends ConsumerWidget {
     ref.listen<AppUpdateState>(appUpdateControllerProvider, (previous, next) {
       if (previous?.phase != AppUpdatePhase.updateAvailable &&
           next.phase == AppUpdatePhase.updateAvailable &&
-          (!next.bannerDismissed || next.isForceUpdate)) {
+          (!next.bannerDismissed || next.isForceUpdate) &&
+          (isVisible || next.isForceUpdate)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
+          final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+          if (context.mounted && (isCurrentRoute || next.isForceUpdate)) {
             unawaited(
               InAppUpdateDialog.showIfAvailable(
                 context: context,
@@ -473,7 +482,11 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
 
                 // Today's Recorded Summary Card
-                TodaySummaryCard(entry: todayEntry),
+                TodaySummaryCard(
+                  entry: todayEntry,
+                  isPartner: isPartner,
+                  ownerName: profileName,
+                ),
               ],
             ),
           ),

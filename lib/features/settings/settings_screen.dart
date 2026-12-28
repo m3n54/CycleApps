@@ -52,6 +52,37 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Keluar dari Akun?'),
+        content: const Text(
+          'Anda perlu masuk kembali untuk mengakses data siklus dan ruang pasangan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            key: const Key('confirmSignOutBtn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(authRepositoryProvider).signOut();
+    }
+  }
+
   Future<void> _confirmDisconnectPartner(
     BuildContext context,
     WidgetRef ref,
@@ -595,7 +626,7 @@ class SettingsScreen extends ConsumerWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    onTap: () => ref.read(authRepositoryProvider).signOut(),
+                    onTap: () => _confirmSignOut(context, ref),
                   ),
                 ],
               ),

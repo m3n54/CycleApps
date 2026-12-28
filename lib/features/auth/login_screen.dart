@@ -45,10 +45,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _resetPassword() async {
+    if (_busy) return;
     if (_email.text.trim().isEmpty) {
       setState(() => _error = 'Isi email terlebih dahulu.');
       return;
     }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await ref.read(authRepositoryProvider).sendPasswordReset(_email.text);
       if (!mounted) return;
@@ -56,6 +61,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .showSnackBar(const SnackBar(content: Text('Email reset password sudah dikirim.')));
     } catch (e) {
       if (mounted) setState(() => _error = authErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 

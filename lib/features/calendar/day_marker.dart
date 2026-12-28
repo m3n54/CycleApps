@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/cycle_phase.dart';
 import '../../domain/cycle_predictor.dart';
 import '../../domain/date_key.dart';
 import '../../domain/day_entry.dart';
@@ -50,7 +51,7 @@ class DayCell extends StatelessWidget {
         textColor = Colors.white;
       case DayMarker.spotting:
         fill = periodColor.withValues(alpha: 0.22);
-        textColor = periodColor;
+        textColor = CycleColors.adaptiveForPhase(context, CyclePhase.menstrual);
       case DayMarker.ovulation:
         fill = fertileColor;
         textColor = Colors.white;

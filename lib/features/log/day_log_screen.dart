@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/app_error.dart';
 import '../../domain/date_formatters.dart';
 import '../../domain/date_key.dart';
 import '../../domain/day_entry.dart';
@@ -31,6 +33,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   bool _hydrated = false;
   bool _hasUserEdited = false;
   bool _isLoadingRemote = false;
+  String? _loadError;
 
   String get _key => dateKey(widget.date);
 
@@ -75,6 +78,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
           setState(() {
             _hydrated = true;
             _isLoadingRemote = false;
+            _loadError = null;
           });
         }
         return;
@@ -90,13 +94,27 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
         }
         _hydrated = true;
         _isLoadingRemote = false;
+        _loadError = null;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _isLoadingRemote = false;
+        _loadError = appErrorMessage(
+          e,
+          fallback:
+              'Gagal memuat catatan lama. Periksa koneksi internet lalu coba lagi.',
+        );
       });
     }
+  }
+
+  void _retryFetchHistorical() {
+    setState(() {
+      _isLoadingRemote = true;
+      _loadError = null;
+    });
+    unawaited(_fetchHistoricalEntry());
   }
 
   static const _flowOptions = <(FlowLevel, String, IconData)>[
@@ -166,7 +184,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   }
 
   void _save() {
-    if (_isLoadingRemote) return;
+    if (_isLoadingRemote || _loadError != null) return;
     final profileId = ref.read(activeProfileIdProvider).valueOrNull;
     final user = ref.read(authStateProvider).valueOrNull;
     if (profileId == null || user == null) return;
@@ -196,13 +214,15 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
             entry: entry,
           )
           .catchError((Object e) {
-        debugPrint('Gagal menyimpan catatan harian: $e');
-        messenger?.showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan catatan harian. Coba lagi.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        if (kDebugMode) debugPrint('Gagal menyimpan catatan harian: $e');
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Gagal menyimpan catatan harian. Coba lagi.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }),
     );
     Navigator.of(context).pop();
@@ -258,7 +278,36 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
       ),
       body: isInitialLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 40,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _loadError!,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          key: const Key('dayLogRetryBtn'),
+                          onPressed: _retryFetchHistorical,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -453,7 +502,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
             height: 52,
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: isInitialLoading ? null : _save,
+              onPressed: (isInitialLoading || _loadError != null) ? null : _save,
               style: FilledButton.styleFrom(
                 backgroundColor: CycleColors.primary,
                 foregroundColor: Colors.white,

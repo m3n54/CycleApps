@@ -75,11 +75,14 @@ void main() {
     expect((p2Doc.data()?['memberUids'] as List).contains('u1'), isTrue);
   });
 
-  testWidgets('sign out clears the user', (tester) async {
+  testWidgets('sign out asks for confirmation and clears the user', (tester) async {
     await pump(tester);
     await tester.scrollUntilVisible(find.text('Keluar'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirmSignOutBtn')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmSignOutBtn')));
     await tester.pumpAndSettle();
     expect(auth.currentUser, isNull);
   });

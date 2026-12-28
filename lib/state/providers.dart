@@ -61,13 +61,13 @@ final StreamProvider<User?> authStateProvider =
     StreamProvider<User?>((ref) => ref.watch(authRepositoryProvider).authStateChanges());
 
 final StreamProvider<String?> activeProfileIdProvider = StreamProvider<String?>((ref) {
-  final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return Stream.value(null);
-  return ref.watch(profileRepositoryProvider).watchActiveProfileId(user.uid);
+  final uid = ref.watch(authStateProvider.select((a) => a.valueOrNull?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(profileRepositoryProvider).watchActiveProfileId(uid);
 });
 
 final activeProfileProvider = StreamProvider<CycleProfile?>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((a) => a.valueOrNull));
   if (id == null) return Stream.value(null);
   return ref.watch(profileRepositoryProvider).watchProfile(id);
 });
@@ -75,7 +75,7 @@ final activeProfileProvider = StreamProvider<CycleProfile?>((ref) {
 /// Memantau riwayat harian dalam jendela aktif 18 bulan terakhir (~550 hari)
 /// untuk menjaga biaya baca & memori tetap terukur.
 final dayEntriesProvider = StreamProvider<List<DayEntry>>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((a) => a.valueOrNull));
   if (id == null) return Stream.value(const <DayEntry>[]);
   final today = ref.watch(todayProvider);
   final sinceKey = dateKey(addDays(today, -550));
@@ -107,14 +107,14 @@ final predictionProvider = Provider<CyclePrediction>((ref) {
 });
 
 final coupleInteractionsProvider = StreamProvider<List<CoupleInteraction>>((ref) {
-  final id = ref.watch(activeProfileIdProvider).valueOrNull;
+  final id = ref.watch(activeProfileIdProvider.select((a) => a.valueOrNull));
   if (id == null) return Stream.value(const <CoupleInteraction>[]);
   return ref.watch(profileRepositoryProvider).watchInteractions(id);
 });
 
 final unreadCoupleInteractionsCountProvider = Provider<int>((ref) {
   final interactions = ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
-  final user = ref.watch(authStateProvider).valueOrNull;
-  if (user == null) return 0;
-  return interactions.where((i) => !i.isRead && i.senderUid != user.uid).length;
+  final uid = ref.watch(authStateProvider.select((a) => a.valueOrNull?.uid));
+  if (uid == null) return 0;
+  return interactions.where((i) => !i.isRead && i.senderUid != uid).length;
 });

@@ -9,9 +9,13 @@ class TodaySummaryCard extends StatelessWidget {
   const TodaySummaryCard({
     super.key,
     this.entry,
+    this.isPartner = false,
+    this.ownerName = '',
   });
 
   final DayEntry? entry;
+  final bool isPartner;
+  final String ownerName;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +65,9 @@ class TodaySummaryCard extends StatelessWidget {
           const SizedBox(height: 12),
           if (!hasData)
             Text(
-              'Belum ada catatan hari ini. Luangkan 1 menit untuk mencatat kondisi tubuh Anda.',
+              isPartner
+                  ? '${ownerName.trim().isNotEmpty ? ownerName.trim() : 'Pasangan'} belum mencatat kondisi hari ini.'
+                  : 'Belum ada catatan hari ini. Luangkan 1 menit untuk mencatat kondisi tubuh Anda.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
                 height: 1.4,

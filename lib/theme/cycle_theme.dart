@@ -42,6 +42,23 @@ class CycleColors {
         return phaseLuteal;
     }
   }
+
+  /// Warna fase adaptif yang lulus kontras WCAG AA pada latar terang maupun gelap (`#24182B`).
+  static Color adaptiveForPhase(BuildContext context, CyclePhase phase) {
+    if (Theme.of(context).brightness != Brightness.dark) {
+      return forPhase(phase);
+    }
+    switch (phase) {
+      case CyclePhase.menstrual:
+        return const Color(0xFFFB7185);
+      case CyclePhase.follicular:
+        return const Color(0xFFFDA4AF);
+      case CyclePhase.ovulation:
+        return accentDark;
+      case CyclePhase.luteal:
+        return primaryDark;
+    }
+  }
 }
 
 class CycleTheme {

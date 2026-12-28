@@ -29,6 +29,7 @@ class _PhaseGuideSheetState extends State<PhaseGuideSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accent = CycleColors.adaptiveAccent(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,13 +39,13 @@ class _PhaseGuideSheetState extends State<PhaseGuideSheet> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: CycleColors.accent.withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.menu_book_rounded,
                 size: 18,
-                color: CycleColors.accent,
+                color: accent,
               ),
             ),
             const SizedBox(width: 10),
@@ -62,7 +63,7 @@ class _PhaseGuideSheetState extends State<PhaseGuideSheet> {
         for (final phase in CyclePhase.values) ...[
           _PhaseGuideCard(
             info: CyclePhaseInfo.forPhase(phase),
-            phaseColor: PhaseGuideSheet.colorForPhase(phase),
+            phaseColor: CycleColors.adaptiveForPhase(context, phase),
             isExpanded: _expandedPhases.contains(phase),
             onTap: () => _togglePhase(phase),
           ),

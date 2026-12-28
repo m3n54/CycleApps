@@ -41,6 +41,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           TickerMode(
             enabled: _index == 0,
             child: HomeScreen(
+              isVisible: _index == 0,
               onOpenCoupleSpace: () => setState(() => _index = 2),
             ),
           ),

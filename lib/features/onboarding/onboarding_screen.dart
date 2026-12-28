@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/profile_repository.dart';
+import '../../domain/app_error.dart';
 import '../../state/providers.dart';
 import '../../theme/cycle_theme.dart';
 import '../common/widgets/cycle_logo.dart';
@@ -39,7 +40,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       await ref.read(profileRepositoryProvider).createProfile(uid: user.uid, name: _name.text);
     } catch (e) {
-      if (mounted) _snack('Gagal membuat profil. Pastikan terhubung ke internet.');
+      if (mounted) {
+        _snack(
+          appErrorMessage(
+            e,
+            fallback: 'Gagal membuat profil. Pastikan terhubung ke internet.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -54,7 +62,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     } on JoinException catch (e) {
       if (mounted) _snack(e.message);
     } catch (e) {
-      if (mounted) _snack('Gagal bergabung. Pastikan terhubung ke internet.');
+      if (mounted) {
+        _snack(
+          appErrorMessage(
+            e,
+            fallback: 'Gagal bergabung. Pastikan terhubung ke internet.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -159,7 +174,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       TextField(
                         key: const Key('profileName'),
                         controller: _name,
+                        maxLength: 80,
                         decoration: InputDecoration(
+                          counterText: '',
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           labelText: 'Nama Anda',

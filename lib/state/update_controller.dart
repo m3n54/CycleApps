@@ -226,7 +226,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
     try {
       await _service.downloadUpdate(
         onProgress: (progress) {
-          if (!mounted) return;
+          if (!mounted || progress == state.downloadProgress) return;
           state = state.copyWith(
             downloadProgress: progress,
             statusMessage: 'Mengunduh pembaruan ($progress%)...',
