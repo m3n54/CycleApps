@@ -69,6 +69,67 @@ void main() {
         expect(partnerQuotes.first, contains('Nata'));
       }
     });
+
+    test('overrides mascot displayName when customMascotName is non-empty and falls back when blank', () {
+      final customQuotes = CycleMascotAdvisor.bubbleMessages(
+        character: MascotCharacter.peachBob,
+        state: MascotMoodState.sparklingHappy,
+        isPartner: false,
+        partnerName: 'Nata',
+        customMascotName: '  Momo  ',
+      );
+      expect(customQuotes.any((q) => q.contains('Momo')), isTrue);
+      expect(customQuotes.any((q) => q.contains('Mika')), isFalse);
+
+      final fallbackQuotes = CycleMascotAdvisor.bubbleMessages(
+        character: MascotCharacter.peachBob,
+        state: MascotMoodState.sparklingHappy,
+        isPartner: false,
+        partnerName: 'Nata',
+        customMascotName: '   ',
+      );
+      expect(fallbackQuotes.any((q) => q.contains('Mika')), isTrue);
+    });
+
+    test('returns distinct Indonesian quotes across all 3 MascotVoiceStyles for owner and partner across all moods', () {
+      for (final isPartner in [false, true]) {
+        for (final mood in MascotMoodState.values) {
+          final byStyle = <MascotVoiceStyle, List<String>>{};
+          for (final style in MascotVoiceStyle.values) {
+            final quotes = CycleMascotAdvisor.bubbleMessages(
+              character: MascotCharacter.lilacWave,
+              state: mood,
+              isPartner: isPartner,
+              partnerName: 'Nata',
+              customMascotName: 'Lulu',
+              voiceStyle: style,
+            );
+            expect(quotes.length, greaterThanOrEqualTo(3));
+            expect(quotes.every((q) => q.trim().isNotEmpty), isTrue);
+            if (isPartner) {
+              expect(quotes.any((q) => q.contains('Nata')), isTrue);
+            } else if (style != MascotVoiceStyle.sweetRomantic ||
+                mood != MascotMoodState.cravingPouty) {
+              expect(quotes.any((q) => q.contains('Lulu')), isTrue);
+            }
+            byStyle[style] = quotes;
+          }
+
+          expect(
+            byStyle[MascotVoiceStyle.sweetRomantic],
+            isNot(equals(byStyle[MascotVoiceStyle.cheerfulBright])),
+          );
+          expect(
+            byStyle[MascotVoiceStyle.sweetRomantic],
+            isNot(equals(byStyle[MascotVoiceStyle.calmWarm])),
+          );
+          expect(
+            byStyle[MascotVoiceStyle.cheerfulBright],
+            isNot(equals(byStyle[MascotVoiceStyle.calmWarm])),
+          );
+        }
+      }
+    });
   });
 
   group('CoupleStreakCalculator', () {

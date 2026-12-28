@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'avatar_config.dart';
 import 'couple_care.dart';
 import 'couple_interaction.dart';
 import 'cycle_mascot.dart';
@@ -21,6 +22,10 @@ class CycleProfile {
     this.selectedMascot = MascotCharacter.peachBob,
     this.partnerAvatar = PartnerAvatar.skyBangs,
     this.anniversaryDate,
+    this.femaleAvatarConfig,
+    this.maleAvatarConfig,
+    this.mascotCustomName = '',
+    this.mascotVoiceStyle = MascotVoiceStyle.sweetRomantic,
   });
 
   final String id;
@@ -37,10 +42,27 @@ class CycleProfile {
   final MascotCharacter selectedMascot;
   final PartnerAvatar partnerAvatar;
   final DateTime? anniversaryDate;
+  final AvatarConfig? femaleAvatarConfig;
+  final AvatarConfig? maleAvatarConfig;
+  final String mascotCustomName;
+  final MascotVoiceStyle mascotVoiceStyle;
 
   bool isOwner(String? uid) => uid != null && uid == ownerUid;
 
   bool get hasPartner => memberUids.length > 1;
+
+  /// Konfigurasi avatar perempuan aktif, fallback ke preset [selectedMascot].
+  AvatarConfig get resolvedFemaleAvatar =>
+      femaleAvatarConfig ?? AvatarConfig.fromFemalePreset(selectedMascot);
+
+  /// Konfigurasi avatar pasangan laki-laki aktif, fallback ke preset [partnerAvatar].
+  AvatarConfig get resolvedMaleAvatar =>
+      maleAvatarConfig ?? AvatarConfig.fromMalePreset(partnerAvatar);
+
+  /// Nama panggilan maskot yang ditampilkan, fallback ke nama bawaan [selectedMascot].
+  String get resolvedMascotName => mascotCustomName.trim().isNotEmpty
+      ? mascotCustomName.trim()
+      : selectedMascot.displayName;
 
   CycleProfile copyWith({
     String? id,
@@ -57,6 +79,10 @@ class CycleProfile {
     MascotCharacter? selectedMascot,
     PartnerAvatar? partnerAvatar,
     DateTime? anniversaryDate,
+    AvatarConfig? femaleAvatarConfig,
+    AvatarConfig? maleAvatarConfig,
+    String? mascotCustomName,
+    MascotVoiceStyle? mascotVoiceStyle,
   }) =>
       CycleProfile(
         id: id ?? this.id,
@@ -73,6 +99,10 @@ class CycleProfile {
         selectedMascot: selectedMascot ?? this.selectedMascot,
         partnerAvatar: partnerAvatar ?? this.partnerAvatar,
         anniversaryDate: anniversaryDate ?? this.anniversaryDate,
+        femaleAvatarConfig: femaleAvatarConfig ?? this.femaleAvatarConfig,
+        maleAvatarConfig: maleAvatarConfig ?? this.maleAvatarConfig,
+        mascotCustomName: mascotCustomName ?? this.mascotCustomName,
+        mascotVoiceStyle: mascotVoiceStyle ?? this.mascotVoiceStyle,
       );
 
   factory CycleProfile.fromMap(String id, Map<String, dynamic> map) {
@@ -114,6 +144,34 @@ class CycleProfile {
     final rawPartnerName = map['partnerName'];
     final rawCycleLen = map['defaultCycleLength'];
     final rawPeriodLen = map['defaultPeriodLength'];
+    final selectedMascot = MascotCharacter.fromStorageKey(map['selectedMascot']);
+    final partnerAvatar = PartnerAvatar.fromStorageKey(map['partnerAvatar']);
+
+    final rawFemaleAvatar = map['femaleAvatarConfig'];
+    final femaleAvatarConfig =
+        rawFemaleAvatar is Map && rawFemaleAvatar.isNotEmpty
+            ? AvatarConfig.fromMap(
+                Map<String, dynamic>.from(rawFemaleAvatar),
+                gender: AvatarGender.female,
+                fallback: AvatarConfig.fromFemalePreset(selectedMascot),
+              )
+            : null;
+
+    final rawMaleAvatar = map['maleAvatarConfig'];
+    final maleAvatarConfig = rawMaleAvatar is Map && rawMaleAvatar.isNotEmpty
+        ? AvatarConfig.fromMap(
+            Map<String, dynamic>.from(rawMaleAvatar),
+            gender: AvatarGender.male,
+            fallback: AvatarConfig.fromMalePreset(partnerAvatar),
+          )
+        : null;
+
+    final rawMascotCustomName = map['mascotCustomName'];
+    final mascotCustomName =
+        rawMascotCustomName is String ? rawMascotCustomName.trim() : '';
+
+    final mascotVoiceStyle =
+        MascotVoiceStyle.fromStorageKey(map['mascotVoiceStyle']);
 
     return CycleProfile(
       id: id,
@@ -130,9 +188,13 @@ class CycleProfile {
           enumOrNull(PartnerReaction.values, map['signalReaction']),
       customStickers: customStickers,
       lastInteraction: lastInteraction,
-      selectedMascot: MascotCharacter.fromStorageKey(map['selectedMascot']),
-      partnerAvatar: PartnerAvatar.fromStorageKey(map['partnerAvatar']),
+      selectedMascot: selectedMascot,
+      partnerAvatar: partnerAvatar,
       anniversaryDate: parsedAnniversary,
+      femaleAvatarConfig: femaleAvatarConfig,
+      maleAvatarConfig: maleAvatarConfig,
+      mascotCustomName: mascotCustomName,
+      mascotVoiceStyle: mascotVoiceStyle,
     );
   }
 
@@ -154,7 +216,11 @@ class CycleProfile {
           mapEquals(lastInteraction, other.lastInteraction) &&
           selectedMascot == other.selectedMascot &&
           partnerAvatar == other.partnerAvatar &&
-          anniversaryDate == other.anniversaryDate;
+          anniversaryDate == other.anniversaryDate &&
+          femaleAvatarConfig == other.femaleAvatarConfig &&
+          maleAvatarConfig == other.maleAvatarConfig &&
+          mascotCustomName == other.mascotCustomName &&
+          mascotVoiceStyle == other.mascotVoiceStyle;
 
   @override
   int get hashCode => Object.hash(
@@ -171,5 +237,9 @@ class CycleProfile {
         selectedMascot,
         partnerAvatar,
         anniversaryDate,
+        femaleAvatarConfig,
+        maleAvatarConfig,
+        mascotCustomName,
+        mascotVoiceStyle,
       );
 }
