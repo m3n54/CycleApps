@@ -446,61 +446,64 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
             ),
           ],
         ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              StudioPreviewStage(
-                activeGender: _activeGender,
-                femaleDraft: _femaleDraft,
-                maleDraft: _maleDraft,
-                previewMood: _previewMood,
-                bounceScale: _bounceScale,
-                compact: isKeyboardOpen,
-                onGenderChanged: (gender) {
-                  if (_activeGender == gender) return;
-                  setState(() => _activeGender = gender);
-                  _triggerBounce();
-                },
-                onMoodChanged: (mood) {
-                  setState(() => _previewMood = mood);
-                  _triggerBounce();
-                },
-                onOpenTwinning: _openCoupleTwinningSheet,
-              ),
-              Expanded(
-                child: StudioCategoryPanel(
+        body: AbsorbPointer(
+          absorbing: _isSaving,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                StudioPreviewStage(
                   activeGender: _activeGender,
-                  activeCategory: _activeCategory,
                   femaleDraft: _femaleDraft,
                   maleDraft: _maleDraft,
                   previewMood: _previewMood,
-                  partnerName: widget.profile.partnerName,
-                  mascotNameController: _mascotNameController,
-                  mascotVoiceStyle: _voiceStyle,
-                  onCategoryChanged: (category) {
-                    setState(() => _activeCategory = category);
-                  },
-                  onFemalePresetSelected: (character) {
-                    setState(() {
-                      _femaleDraft = AvatarConfig.fromFemalePreset(character);
-                    });
+                  bounceScale: _bounceScale,
+                  compact: isKeyboardOpen,
+                  onGenderChanged: (gender) {
+                    if (_activeGender == gender) return;
+                    setState(() => _activeGender = gender);
                     _triggerBounce();
                   },
-                  onMalePresetSelected: (partner) {
-                    setState(() {
-                      _maleDraft = AvatarConfig.fromMalePreset(partner);
-                    });
+                  onMoodChanged: (mood) {
+                    setState(() => _previewMood = mood);
                     _triggerBounce();
                   },
-                  onUpdateActiveConfig: _updateActiveConfig,
-                  onMascotNameChanged: (_) => setState(() {}),
-                  onVoiceStyleChanged: (style) {
-                    setState(() => _voiceStyle = style);
-                  },
+                  onOpenTwinning: _openCoupleTwinningSheet,
                 ),
-              ),
-            ],
+                Expanded(
+                  child: StudioCategoryPanel(
+                    activeGender: _activeGender,
+                    activeCategory: _activeCategory,
+                    femaleDraft: _femaleDraft,
+                    maleDraft: _maleDraft,
+                    previewMood: _previewMood,
+                    partnerName: widget.profile.partnerName,
+                    mascotNameController: _mascotNameController,
+                    mascotVoiceStyle: _voiceStyle,
+                    onCategoryChanged: (category) {
+                      setState(() => _activeCategory = category);
+                    },
+                    onFemalePresetSelected: (character) {
+                      setState(() {
+                        _femaleDraft = AvatarConfig.fromFemalePreset(character);
+                      });
+                      _triggerBounce();
+                    },
+                    onMalePresetSelected: (partner) {
+                      setState(() {
+                        _maleDraft = AvatarConfig.fromMalePreset(partner);
+                      });
+                      _triggerBounce();
+                    },
+                    onUpdateActiveConfig: _updateActiveConfig,
+                    onMascotNameChanged: (_) => setState(() {}),
+                    onVoiceStyleChanged: (style) {
+                      setState(() => _voiceStyle = style);
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

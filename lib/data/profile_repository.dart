@@ -29,20 +29,11 @@ class ProfileRepository {
 
   static String _sanitizeMascotName(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.length <= maxMascotCustomNameLength) {
+    final runes = trimmed.runes;
+    if (runes.length <= maxMascotCustomNameLength) {
       return trimmed;
     }
-    final buffer = StringBuffer();
-    var codeUnits = 0;
-    for (final rune in trimmed.runes) {
-      final runeUnits = rune > 0xFFFF ? 2 : 1;
-      if (codeUnits + runeUnits > maxMascotCustomNameLength) {
-        break;
-      }
-      buffer.writeCharCode(rune);
-      codeUnits += runeUnits;
-    }
-    return buffer.toString().trimRight();
+    return String.fromCharCodes(runes.take(maxMascotCustomNameLength)).trimRight();
   }
 
   DocumentReference<Map<String, dynamic>> _user(String uid) =>
@@ -360,8 +351,8 @@ class ProfileRepository {
       'maleAvatarConfig': maleAvatar.toMap(),
       'mascotCustomName': sanitizedName,
       'mascotVoiceStyle': mascotVoiceStyle.name,
-      'selectedMascot': femaleAvatar.basePreset,
-      'partnerAvatar': maleAvatar.basePreset,
+      'selectedMascot': MascotCharacter.fromStorageKey(femaleAvatar.basePreset).name,
+      'partnerAvatar': PartnerAvatar.fromStorageKey(maleAvatar.basePreset).name,
     });
   }
 

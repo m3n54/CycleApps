@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:siklus/domain/avatar_config.dart';
 import 'package:siklus/domain/cycle_mascot.dart';
@@ -34,8 +36,10 @@ class ClayAvatarView extends StatefulWidget {
 
 class _ClayAvatarViewState extends State<ClayAvatarView>
     with SingleTickerProviderStateMixin {
-  static const Duration _blinkCycleDuration = Duration(milliseconds: 4200);
+  static const Duration _blinkInterval = Duration(milliseconds: 4200);
+  static const Duration _blinkDuration = Duration(milliseconds: 180);
 
+  Timer? _blinkTimer;
   AnimationController? _blinkController;
   Animation<double>? _blinkAnimation;
 
@@ -58,7 +62,7 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
   @override
   void didUpdateWidget(covariant ClayAvatarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.enableBlink != widget.enableBlink) {
+    if (oldWidget.enableBlink != widget.enableBlink || !_shouldAnimateBlink) {
       _syncBlinkAnimation();
     }
   }
@@ -67,36 +71,37 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
     if (_shouldAnimateBlink) {
       _blinkController ??= AnimationController(
         vsync: this,
-        duration: _blinkCycleDuration,
+        duration: _blinkDuration,
       );
       _blinkAnimation ??= TweenSequence<double>([
         TweenSequenceItem(
-          tween: ConstantTween<double>(0.0),
-          weight: 4020,
-        ),
-        TweenSequenceItem(
           tween: Tween<double>(begin: 0.0, end: 1.0)
               .chain(CurveTween(curve: Curves.easeIn)),
-          weight: 90,
+          weight: 50,
         ),
         TweenSequenceItem(
           tween: Tween<double>(begin: 1.0, end: 0.0)
               .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 90,
+          weight: 50,
         ),
       ]).animate(_blinkController!);
 
-      if (!_blinkController!.isAnimating) {
-        _blinkController!.repeat();
-      }
-    } else if (_blinkController != null) {
-      _blinkController!.stop();
-      _blinkController!.value = 0.0;
+      _blinkTimer ??= Timer.periodic(_blinkInterval, (_) {
+        if (!mounted || !_shouldAnimateBlink) return;
+        _blinkController?.forward(from: 0);
+      });
+    } else {
+      _blinkTimer?.cancel();
+      _blinkTimer = null;
+      _blinkController?.stop();
+      _blinkController?.value = 0.0;
     }
   }
 
   @override
   void dispose() {
+    _blinkTimer?.cancel();
+    _blinkTimer = null;
     _blinkController?.dispose();
     super.dispose();
   }
@@ -194,9 +199,11 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
                         ),
                       ],
                     ),
-                    child: Text(
-                      widget.badgeEmoji!,
-                      style: const TextStyle(fontSize: 13, height: 1.0),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        widget.badgeEmoji!,
+                        style: const TextStyle(fontSize: 13, height: 1.0),
+                      ),
                     ),
                   ),
                 ),

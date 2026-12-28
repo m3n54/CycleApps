@@ -128,6 +128,17 @@ void _drawLightStubble(
   double s,
   ClayColorRamp skinRamp,
 ) {
+  final headPath = Path()
+    ..addOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.50, h * 0.45),
+        width: w * 0.48,
+        height: h * 0.51,
+      ),
+    );
+  canvas.save();
+  canvas.clipPath(headPath);
+
   final washColor = Color.lerp(skinRamp.shadow, const Color(0xFF3E302C), 0.36)!;
   final chinWash = Path()
     ..moveTo(w * 0.34, h * 0.565)
@@ -157,6 +168,8 @@ void _drawLightStubble(
     final dy = 0.585 + math.sin(angle) * 0.088;
     canvas.drawCircle(Offset(w * dx, h * dy), s * 0.0030, dotPaint);
   }
+
+  canvas.restore();
 }
 
 void _drawNose(Canvas canvas, double w, double h, double s) {

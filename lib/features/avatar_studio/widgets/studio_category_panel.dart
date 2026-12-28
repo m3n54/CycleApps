@@ -103,6 +103,7 @@ class StudioCategoryPanel extends StatelessWidget {
         ),
         Expanded(
           child: SingleChildScrollView(
+            key: ValueKey((activeGender, activeCategory)),
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
             child: _buildCategoryBody(
               context,

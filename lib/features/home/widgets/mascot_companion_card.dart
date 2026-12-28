@@ -256,16 +256,16 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                   onPressed:
                       canCustomize ? () => _handleCustomizeTap(context) : null,
                   style: TextButton.styleFrom(
+                    foregroundColor: primary,
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   ),
-                  icon: Icon(Icons.auto_awesome_rounded, size: 14, color: primary),
-                  label: Text(
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 14),
+                  label: const Text(
                     'Atur',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: primary,
                     ),
                   ),
                 ),

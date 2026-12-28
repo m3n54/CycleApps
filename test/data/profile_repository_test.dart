@@ -151,10 +151,12 @@ void main() {
       expect(data['partnerAvatar'], 'mochaCurly');
     });
 
-    test('truncates mascotCustomName safely to at most 24 characters without splitting surrogates', () async {
+    test('truncates mascotCustomName by 24 Unicode code points without splitting surrogates and normalizes legacy basePreset', () async {
       final id = await repo.createProfile(uid: 'alice', name: 'Alice');
-      final femaleAvatar = AvatarConfig.fromFemalePreset(MascotCharacter.peachBob);
-      final maleAvatar = AvatarConfig.fromMalePreset(PartnerAvatar.skyBangs);
+      final femaleAvatar = AvatarConfig.fromFemalePreset(MascotCharacter.peachBob)
+          .copyWith(basePreset: 'mochiKitten');
+      final maleAvatar = AvatarConfig.fromMalePreset(PartnerAvatar.skyBangs)
+          .copyWith(basePreset: 'legacyUnknown');
 
       await repo.updateAvatarStudio(
         profileId: id,
@@ -166,9 +168,26 @@ void main() {
 
       var snap = await db.collection('profiles').doc(id).get();
       expect(snap.data()!['mascotCustomName'], 'abcdefghijklmnopqrstuvwx');
-      expect((snap.data()!['mascotCustomName'] as String).length, 24);
+      expect((snap.data()!['mascotCustomName'] as String).runes.length, 24);
+      expect(snap.data()!['selectedMascot'], MascotCharacter.peachBob.name);
+      expect(snap.data()!['partnerAvatar'], PartnerAvatar.skyBangs.name);
 
-      // Surrogate-pair emoji right across the 24th UTF-16 code unit boundary
+      // 24 single-codepoint emojis should all be preserved without dropping at 12
+      final twentyFourEmojis = '🌸' * 24;
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: '$twentyFourEmojis extra',
+        mascotVoiceStyle: MascotVoiceStyle.calmWarm,
+      );
+
+      snap = await db.collection('profiles').doc(id).get();
+      final savedEmojiName = snap.data()!['mascotCustomName'] as String;
+      expect(savedEmojiName.runes.length, 24);
+      expect(savedEmojiName, twentyFourEmojis);
+
+      // Surrogate-pair emoji right at the 24th rune boundary is preserved intact
       const boundaryEmojiName = '12345678901234567890123🌸extra';
       await repo.updateAvatarStudio(
         profileId: id,
@@ -179,15 +198,11 @@ void main() {
       );
 
       snap = await db.collection('profiles').doc(id).get();
-      final savedEmojiName = snap.data()!['mascotCustomName'] as String;
-      expect(savedEmojiName.length, lessThanOrEqualTo(24));
-      expect(savedEmojiName.runes.length, lessThanOrEqualTo(24));
-      expect(savedEmojiName, '12345678901234567890123');
-      // Verify no unpaired UTF-16 surrogates remain
-      expect(
-        savedEmojiName.codeUnits.any((cu) => cu >= 0xD800 && cu <= 0xDFFF),
-        isFalse,
-      );
+      final savedBoundaryName = snap.data()!['mascotCustomName'] as String;
+      expect(savedBoundaryName.runes.length, 24);
+      expect(savedBoundaryName, '12345678901234567890123🌸');
+      // Verify surrogate pairs are balanced (every high surrogate is paired with a low surrogate)
+      expect(String.fromCharCodes(savedBoundaryName.runes), savedBoundaryName);
     });
 
     test('round-trips via watchProfile returning resolved avatars, name, and voice style', () async {

@@ -295,7 +295,7 @@ class _MoodPreviewChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = selected
-        ? primary
+        ? (isDark ? const Color(0xFFFBCFE8) : primary)
         : (isDark ? const Color(0xFFE2D8EA) : const Color(0xFF334155));
 
     return Semantics(
@@ -314,7 +314,10 @@ class _MoodPreviewChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: selected
-                  ? primary.withValues(alpha: isDark ? 0.22 : 0.12)
+                  ? Color.alphaBlend(
+                      primary.withValues(alpha: isDark ? 0.22 : 0.12),
+                      surface,
+                    )
                   : surface,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
