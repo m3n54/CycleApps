@@ -50,6 +50,7 @@ class InAppUpdateDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = CycleColors.adaptivePrimary(context);
     final release = updateState.releaseInfo;
     final versionName = release?.versionName ?? 'Baru';
     final releaseNotes = release?.releaseNotes ??
@@ -62,12 +63,12 @@ class InAppUpdateDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: CycleColors.primary.withValues(alpha: 0.16),
+              color: primary.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.system_update_rounded,
-              color: CycleColors.primary,
+              color: primary,
               size: 24,
             ),
           ),
@@ -85,7 +86,7 @@ class InAppUpdateDialog extends StatelessWidget {
                 Text(
                   'Versi $versionName Tersedia',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: CycleColors.primary,
+                    color: primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

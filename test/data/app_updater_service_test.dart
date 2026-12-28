@@ -12,41 +12,49 @@ const _validSha256 =
 
 void main() {
   group('AppReleaseInfo security validation', () {
-    test('accepts HTTPS allowlisted hosts with valid 64-hex SHA-256', () {
+    test('accepts HTTPS repo-pinned GitHub releases with valid 64-hex SHA-256', () {
       const release = AppReleaseInfo(
-        versionCode: 5,
-        versionName: '1.0.4',
+        versionCode: 6,
+        versionName: '1.0.5',
         releaseNotes: 'Fix',
-        downloadUrl: 'https://github.com/menza/siklus/releases/download/v1.0.4/app.apk',
+        downloadUrl: 'https://github.com/m3n54/CycleApps/releases/download/v1.0.5/app-release.apk',
         sha256: _validSha256,
       );
       expect(release.isValidForInstall, isTrue);
     });
 
-    test('rejects HTTP URLs, untrusted hosts, and missing/invalid SHA-256', () {
+    test('rejects HTTP URLs, untrusted hosts, third-party GitHub repos, and missing/invalid SHA-256', () {
       const httpRelease = AppReleaseInfo(
-        versionCode: 5,
-        versionName: '1.0.4',
+        versionCode: 6,
+        versionName: '1.0.5',
         releaseNotes: 'Fix',
-        downloadUrl: 'http://github.com/menza/siklus/app.apk',
+        downloadUrl: 'http://github.com/m3n54/CycleApps/releases/download/v1.0.5/app.apk',
         sha256: _validSha256,
       );
       const untrustedHost = AppReleaseInfo(
-        versionCode: 5,
-        versionName: '1.0.4',
+        versionCode: 6,
+        versionName: '1.0.5',
         releaseNotes: 'Fix',
         downloadUrl: 'https://evil.example.com/app.apk',
         sha256: _validSha256,
       );
-      const missingSha = AppReleaseInfo(
-        versionCode: 5,
-        versionName: '1.0.4',
+      const thirdPartyGithubRepo = AppReleaseInfo(
+        versionCode: 6,
+        versionName: '1.0.5',
         releaseNotes: 'Fix',
-        downloadUrl: 'https://github.com/menza/siklus/app.apk',
+        downloadUrl: 'https://github.com/attacker/fake-app/releases/download/v1.0.5/app.apk',
+        sha256: _validSha256,
+      );
+      const missingSha = AppReleaseInfo(
+        versionCode: 6,
+        versionName: '1.0.5',
+        releaseNotes: 'Fix',
+        downloadUrl: 'https://github.com/m3n54/CycleApps/releases/download/v1.0.5/app.apk',
         sha256: '',
       );
       expect(httpRelease.isValidForInstall, isFalse);
       expect(untrustedHost.isValidForInstall, isFalse);
+      expect(thirdPartyGithubRepo.isValidForInstall, isFalse);
       expect(missingSha.isValidForInstall, isFalse);
     });
   });
@@ -58,7 +66,7 @@ void main() {
         'versionCode': 10,
         'versionName': '2.0.0',
         'releaseNotes': 'Trusted',
-        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'downloadUrl': 'https://github.com/m3n54/CycleApps/releases/download/v2.0.0/app.apk',
         'sha256': _validSha256,
         'forceUpdate': true,
       });
@@ -92,7 +100,7 @@ void main() {
         'versionCode': 10,
         'versionName': '2.0.0',
         'releaseNotes': 'Trusted',
-        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'downloadUrl': 'https://github.com/m3n54/CycleApps/releases/download/v2.0.0/app.apk',
         'sha256': _validSha256,
       });
 
@@ -132,7 +140,7 @@ void main() {
         'versionCode': 10,
         'versionName': '2.0.0',
         'releaseNotes': 'Trusted',
-        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'downloadUrl': 'https://github.com/m3n54/CycleApps/releases/download/v2.0.0/app.apk',
         'sha256': _validSha256,
       });
 
@@ -161,7 +169,7 @@ void main() {
         'versionCode': 10,
         'versionName': '2.0.0',
         'releaseNotes': 'Mandatory security update',
-        'downloadUrl': 'https://github.com/menza/siklus/releases/download/v2.0.0/app.apk',
+        'downloadUrl': 'https://github.com/m3n54/CycleApps/releases/download/v2.0.0/app.apk',
         'sha256': _validSha256,
         'forceUpdate': true,
       });

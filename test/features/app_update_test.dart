@@ -40,7 +40,7 @@ class FakeAppUpdaterService implements AppUpdaterService {
   Future<int?> readNextPatchNumber() async => nextPatch;
 
   @override
-  Future<UpdateStatus> checkForUpdate() async => status;
+  Future<UpdateStatus> checkForUpdate({bool forceServer = false}) async => status;
 
   @override
   Future<void> downloadUpdate({void Function(int progress)? onProgress}) async {

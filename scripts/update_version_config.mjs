@@ -8,12 +8,35 @@ const ALLOWED_HOSTS = new Set([
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
   'firebasestorage.googleapis.com',
-  'storage.googleapis.com',
   'cycleapps-nata.web.app',
   'cycleapps-nata.firebaseapp.com',
 ]);
 
+const ALLOWED_GITHUB_PREFIX = '/m3n54/cycleapps/releases/download/';
+const ALLOWED_FIREBASE_STORAGE_PREFIX = '/v0/b/cycleapps-nata.';
+
 const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
+
+function verifyDartVersionParity(versionName, versionCode) {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const updaterSrc = readFileSync(
+    join(rootDir, 'lib', 'data', 'app_updater_service.dart'),
+    'utf8',
+  );
+  const verMatch = updaterSrc.match(/APP_VERSION',\s*defaultValue:\s*'([^']+)'/);
+  const codeMatch = updaterSrc.match(/APP_VERSION_CODE',\s*defaultValue:\s*(\d+)/);
+  if (!verMatch || !codeMatch) return;
+  const dartVer = verMatch[1];
+  const dartCode = Number.parseInt(codeMatch[1], 10);
+  if (dartVer !== versionName || dartCode !== versionCode) {
+    console.error(
+      `Error: Ketidakcocokan versi! Target rilis ${versionName}+${versionCode}, ` +
+        `sedangkan lib/data/app_updater_service.dart masih ${dartVer}+${dartCode}. ` +
+        'Samakan keduanya sebelum rilis agar tidak terjadi infinite self-update loop.',
+    );
+    process.exit(1);
+  }
+}
 
 function readPubspecVersion() {
   try {
@@ -125,16 +148,27 @@ function validateOptions(options) {
     console.error('Error: --downloadUrl wajib berupa URL HTTPS yang valid.');
     process.exit(1);
   }
-  if (parsedUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsedUrl.hostname.toLowerCase())) {
+  const host = parsedUrl.hostname.toLowerCase();
+  const pathLower = parsedUrl.pathname.toLowerCase();
+  if (parsedUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(host)) {
     console.error(
       `Error: --downloadUrl harus HTTPS dan berada pada host tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
     );
+    process.exit(1);
+  }
+  if (host === 'github.com' && (!pathLower.startsWith(ALLOWED_GITHUB_PREFIX) || !pathLower.endsWith('.apk'))) {
+    console.error(`Error: URL GitHub harus diawali ${ALLOWED_GITHUB_PREFIX} dan berakhiran .apk.`);
+    process.exit(1);
+  }
+  if (host === 'firebasestorage.googleapis.com' && !pathLower.startsWith(ALLOWED_FIREBASE_STORAGE_PREFIX)) {
+    console.error(`Error: URL Firebase Storage harus berada di bucket cycleapps-nata.`);
     process.exit(1);
   }
   if (!SHA256_REGEX.test(options.sha256)) {
     console.error('Error: --sha256 wajib berupa 64 karakter hex SHA-256.');
     process.exit(1);
   }
+  verifyDartVersionParity(options.versionName, options.versionCode);
 }
 
 async function resolveAccessToken() {

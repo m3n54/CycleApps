@@ -48,7 +48,9 @@ class AppUpdateState {
       (!bannerDismissed || isForceUpdate) &&
       (phase == AppUpdatePhase.updateAvailable ||
           phase == AppUpdatePhase.downloading ||
-          phase == AppUpdatePhase.restartRequired);
+          phase == AppUpdatePhase.restartRequired ||
+          (phase == AppUpdatePhase.error &&
+              (isForceUpdate || releaseInfo != null)));
 
   String get versionSubtitle {
     if (releaseInfo != null) {
@@ -57,7 +59,10 @@ class AppUpdateState {
     if (currentPatchNumber != null) {
       return 'Versi $version • Patch #$currentPatchNumber (Auto-Update Aktif)';
     }
-    return 'Versi $version • Auto-Update Aktif';
+    if (!isShorebirdAvailable || phase == AppUpdatePhase.unavailable) {
+      return 'Versi $version';
+    }
+    return 'Versi $version • Pembaruan In-App Aktif';
   }
 
   AppUpdateState copyWith({
@@ -146,7 +151,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
 
     try {
       final currentPatch = await _service.readCurrentPatchNumber();
-      final status = await _service.checkForUpdate();
+      final status = await _service.checkForUpdate(forceServer: manual);
       final nextPatch = await _service.readNextPatchNumber();
       final releaseInfo = _service.latestReleaseInfo;
       if (!mounted) return state;

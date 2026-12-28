@@ -8,11 +8,11 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 /// Versi aplikasi saat ini (dapat di-override saat build via `--dart-define`).
 const String kAppVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.0.4',
+  defaultValue: '1.0.5',
 );
 const int kAppVersionCode = int.fromEnvironment(
   'APP_VERSION_CODE',
-  defaultValue: 5,
+  defaultValue: 6,
 );
 
 /// Host yang diizinkan untuk distribusi APK in-app OTA.
@@ -21,10 +21,12 @@ const Set<String> kAllowedOtaHosts = {
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com',
   'firebasestorage.googleapis.com',
-  'storage.googleapis.com',
   'cycleapps-nata.web.app',
   'cycleapps-nata.firebaseapp.com',
 };
+
+const String _kAllowedGithubReleasePrefix = '/m3n54/cycleapps/releases/download/';
+const String _kAllowedFirebaseStoragePrefix = '/v0/b/cycleapps-nata.';
 
 final RegExp _kSha256HexPattern = RegExp(r'^[a-fA-F0-9]{64}$');
 
@@ -66,7 +68,17 @@ class AppReleaseInfo {
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       return false;
     }
-    return kAllowedOtaHosts.contains(uri.host.toLowerCase());
+    final host = uri.host.toLowerCase();
+    if (!kAllowedOtaHosts.contains(host)) return false;
+    final pathLower = uri.path.toLowerCase();
+    if (host == 'github.com') {
+      return pathLower.startsWith(_kAllowedGithubReleasePrefix) &&
+          pathLower.endsWith('.apk');
+    }
+    if (host == 'firebasestorage.googleapis.com') {
+      return pathLower.startsWith(_kAllowedFirebaseStoragePrefix);
+    }
+    return true;
   }
 
   factory AppReleaseInfo.fromMap(Map<String, dynamic> map) {
@@ -97,7 +109,7 @@ abstract class AppUpdaterService {
   Future<int?> readNextPatchNumber();
 
   /// Mengecek apakah ada versi baru di Firestore atau server Shorebird.
-  Future<UpdateStatus> checkForUpdate();
+  Future<UpdateStatus> checkForUpdate({bool forceServer = false});
 
   /// Mengunduh update terbaru secara in-app dengan pelaporan progress.
   Future<void> downloadUpdate({void Function(int progress)? onProgress});
@@ -172,7 +184,7 @@ class CombinedAppUpdaterService implements AppUpdaterService {
   }
 
   @override
-  Future<UpdateStatus> checkForUpdate() async {
+  Future<UpdateStatus> checkForUpdate({bool forceServer = false}) async {
     _latestReleaseInfo = null;
     if (!isAvailable) return UpdateStatus.unavailable;
 
@@ -180,7 +192,9 @@ class CombinedAppUpdaterService implements AppUpdaterService {
     try {
       final db = firestore;
       if (db != null) {
-        final doc = await db.collection('app_config').doc('version').get();
+        final doc = await db.collection('app_config').doc('version').get(
+              forceServer ? const GetOptions(source: Source.server) : null,
+            );
         if (doc.exists && doc.data() != null) {
           final release = AppReleaseInfo.fromMap(doc.data()!);
           if (release.versionCode > currentVersionCode &&
@@ -190,7 +204,7 @@ class CombinedAppUpdaterService implements AppUpdaterService {
           } else if (release.versionCode > currentVersionCode &&
               release.downloadUrl.isNotEmpty) {
             debugPrint(
-              'Mengabaikan rilis OTA tidak valid: URL harus HTTPS pada host tepercaya '
+              'Mengabaikan rilis OTA tidak valid: URL harus HTTPS pada repositori/host resmi '
               'dan menyertakan checksum SHA-256 64-hex.',
             );
           }
@@ -198,6 +212,9 @@ class CombinedAppUpdaterService implements AppUpdaterService {
       }
     } catch (e) {
       debugPrint('Firestore update check error: $e');
+      if (forceServer && !_updater.isAvailable) {
+        rethrow;
+      }
     }
 
     // 2. Cek Shorebird jika engine tersedia
@@ -277,6 +294,9 @@ class CombinedAppUpdaterService implements AppUpdaterService {
     // Fallback Shorebird updater — biarkan error diteruskan ke controller
     if (_updater.isAvailable) {
       await _updater.update();
+      return;
     }
+
+    throw StateError('Tidak ada paket pembaruan yang tersedia untuk diunduh.');
   }
 }

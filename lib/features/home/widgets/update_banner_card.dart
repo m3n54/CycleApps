@@ -22,9 +22,12 @@ class UpdateBannerCard extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final isDownloading = updateState.phase == AppUpdatePhase.downloading;
     final isRestartRequired =
         updateState.phase == AppUpdatePhase.restartRequired;
+    final isError = updateState.phase == AppUpdatePhase.error;
     final isForced = updateState.isForceUpdate;
     final hasApkRelease = updateState.releaseInfo != null;
 
@@ -35,10 +38,16 @@ class UpdateBannerCard extends StatelessWidget {
       subtitle = updateState.downloadProgress > 0
           ? 'Sedang mengunduh APK (${updateState.downloadProgress}%). Installer akan terbuka otomatis.'
           : 'Menghubungkan ke server pembaruan...';
+    } else if (isError) {
+      title = '⚠️ Gagal Mengunduh Pembaruan';
+      subtitle = updateState.statusMessage.isNotEmpty
+          ? updateState.statusMessage
+          : 'Periksa koneksi internet Anda lalu ketuk Coba Lagi.';
     } else if (isRestartRequired) {
       title = '🎉 Pembaruan Siap Dipasang!';
-      subtitle =
-          'File update selesai diunduh. Ketuk tombol untuk membuka jendela pemasangan Android.';
+      subtitle = hasApkRelease
+          ? 'File update selesai diunduh. Ketuk tombol untuk membuka jendela pemasangan Android.'
+          : 'Pembaruan selesai diunduh. Tutup dan buka kembali aplikasi Siklus untuk menerapkan.';
     } else {
       final versionName = updateState.releaseInfo?.versionName;
       title = versionName != null
@@ -57,14 +66,14 @@ class UpdateBannerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
           colors: [
-            CycleColors.primary.withValues(alpha: 0.14),
-            CycleColors.accent.withValues(alpha: 0.14),
+            primary.withValues(alpha: 0.14),
+            accent.withValues(alpha: 0.14),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         border: Border.all(
-          color: CycleColors.primary.withValues(alpha: 0.32),
+          color: primary.withValues(alpha: 0.34),
         ),
       ),
       child: Column(
@@ -76,15 +85,17 @@ class UpdateBannerCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.16),
+                  color: primary.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isRestartRequired
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.system_update_rounded,
+                  isError
+                      ? Icons.error_outline_rounded
+                      : isRestartRequired
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.system_update_rounded,
                   size: 20,
-                  color: CycleColors.primary,
+                  color: isError ? theme.colorScheme.error : primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -131,7 +142,7 @@ class UpdateBannerCard extends StatelessWidget {
                   '${updateState.downloadProgress}%',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: CycleColors.primary,
+                    color: primary,
                   ),
                 ),
               ],
@@ -144,11 +155,11 @@ class UpdateBannerCard extends StatelessWidget {
                     ? updateState.downloadProgress / 100
                     : null,
                 minHeight: 6,
-                backgroundColor: CycleColors.primary.withValues(alpha: 0.15),
-                color: CycleColors.primary,
+                backgroundColor: primary.withValues(alpha: 0.15),
+                color: primary,
               ),
             ),
-          ] else if (!isRestartRequired || hasApkRelease) ...[
+          ] else if (isError || !isRestartRequired || hasApkRelease) ...[
             const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
@@ -163,11 +174,19 @@ class UpdateBannerCard extends StatelessWidget {
                 ),
                 onPressed: onDownload,
                 icon: Icon(
-                  isRestartRequired ? Icons.install_mobile_rounded : Icons.download_rounded,
+                  isError
+                      ? Icons.refresh_rounded
+                      : isRestartRequired
+                          ? Icons.install_mobile_rounded
+                          : Icons.download_rounded,
                   size: 16,
                 ),
                 label: Text(
-                  isRestartRequired ? 'Pasang Sekarang' : 'Perbarui Sekarang',
+                  isError
+                      ? 'Coba Lagi'
+                      : isRestartRequired
+                          ? 'Pasang Sekarang'
+                          : 'Perbarui Sekarang',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
