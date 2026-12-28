@@ -1,6 +1,6 @@
-# CycleApps 🌸
+# Siklus (`CycleApps`) 🌸
 
-A privacy-focused, offline-first menstrual cycle tracking application built with Flutter and Firebase. Designed for personal use and seamless partner collaboration—allowing both partners to log, view, and sync cycle data in real time across multiple devices.
+Aplikasi pelacak siklus menstruasi dan ruang perhatian pasangan yang berfokus pada privasi dan *offline-first*, dibangun dengan Flutter & Firebase.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-v3.47+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
@@ -8,128 +8,52 @@ A privacy-focused, offline-first menstrual cycle tracking application built with
 
 ---
 
-## ✨ Features (MVP)
+## ✨ Fitur Utama (`v1.1.1+9`)
 
-- 📅 **Interactive Cycle Calendar**: Track period days with customizable flow levels (*Spotting, Light, Medium, Heavy*).
-- 🔮 **Cycle & Fertility Predictions**: Automatic estimation of the next cycle, ovulation day, and fertile window based on observed cycle history (standard calendar method).
-- 📝 **Comprehensive Daily Logging**:
-  - **Physical symptoms**: Cramps, headache, breast tenderness, acne, backache, bloating, nausea.
-  - **Mood & Energy**: Happy, calm, sad, anxious, irritable, sensitive; energy levels (*Lemas, Normal, Bertenaga*).
-  - **Daily Notes**: Free-form notes up to 2,000 characters.
-- 👥 **Partner Collaboration**:
-  - Secure 6-character 24-hour invite codes.
-  - Shared cycle profile with full editing rights for both partners.
-  - Cross-device cloud sync: log on one phone, instantly updated on your partner's phone.
-- 📶 **Offline-First Resilience**: Full offline caching powered by Cloud Firestore persistence. Log data without internet; syncs seamlessly once online with a *last-write-wins* resolution per date.
-- 🔒 **Zero Third-Party Trackers**: No third-party analytics, advertisements, or telemetry SDKs. Access is strictly controlled via Firestore Security Rules.
+- 🏠 **Beranda Adaptif (Pemilik & Pasangan):** Cycle dial interaktif, maskot pendamping 2.5D dengan 4 ekspresi fase otomatis, panduan harian *Personal Care* & *Self-Care Checklist* 3 misi per fase, serta sinyal cepat (*Couple Care*) antar pasangan.
+- 🎨 **Modular 2.5D Soft-Clay Avatar Studio:** Mesin render *CustomPainter* murni bebas `MaskFilter.blur` (aman di Impeller Android) untuk mengkustomisasi avatar wanita & pria (preset, kulit, 12 gaya rambut, pakaian, detail wajah, 7 aksesoris, tema latar medali, *Couple Twinning*, serta nama panggilan & 3 gaya sapaan maskot).
+- 📅 **Kalender Siklus & Prediksi:** Deteksi otomatis periode haid, prediksi siklus berikutnya, ovulasi, dan masa subur dengan pencatatan harian lengkap (aliran darah, energi, suasana hati, gejala fisik, cairan serviks, aktivitas seksual, catatan 2.000 karakter).
+- 📊 **Analisis & Insight:** Statistik durasi siklus, frekuensi gejala, dan panduan lengkap 4 fase siklus.
+- 💑 **Ruang Pasangan (*Couple Space*):** Tautan pasangan melalui kode undangan sekali pakai 8–12 karakter (berlaku 24 jam), stiker perhatian & balasan cepat (termasuk stiker kustom), *streak* perhatian harian, dan penghitung hari bersama.
+- 🔄 **Pembaruan In-App OTA:** Pengecekan versi melalui Firestore (`app_config/version`) dengan validasi URL HTTPS terpin repositori + verifikasi checksum SHA-256 64-hex.
+- 🔒 **Privasi & Keamanan:** Zero third-party trackers, aturan akses ketat di `firestore.rules`, pembersihan cache lokal Firestore saat belum login, serta blokir cloud backup & Android 12+ D2D transfer.
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## 🏗️ Arsitektur & Stack
 
-```mermaid
-flowchart LR
-  subgraph MobileApp["Flutter Mobile App"]
-    UI["Presentation: Calendar, Daily Log, Settings"]
-    State["Riverpod State Management"]
-    Repo["Repositories: Auth, Profile, Day"]
-    Domain["Domain Layer: DayEntry, CyclePredictor"]
-    Cache[("Firestore Offline Cache")]
-    UI --> State --> Repo
-    State --> Domain
-    Repo --> Cache
-  end
-  Cache <--> Firestore[("Cloud Firestore (Spark Tier)")]
-  Repo --> Auth["Firebase Authentication"]
-```
-
-- **Framework**: [Flutter](https://flutter.dev) (Dart ≥ 3.5)
-- **Backend / BaaS**: [Firebase](https://firebase.google.com) (Package Free/Spark)
-  - Firebase Authentication (Email & Password)
-  - Cloud Firestore (Multi-region Jakarta `asia-southeast2` with offline persistence)
-- **State Management**: [Riverpod 2.x](https://riverpod.dev) (`flutter_riverpod`)
-- **Calendar Engine**: [TableCalendar](https://pub.dev/packages/table_calendar)
-- **Testing**: `flutter_test`, `fake_cloud_firestore`, `firebase_auth_mocks`, and `@firebase/rules-unit-testing` for Firestore security rules.
+- **Framework:** Flutter (`^3.13.5` Dart SDK), Material 3 (Light & Dark Mode WCAG AA).
+- **Backend:** Firebase Authentication (Email/Password) & Cloud Firestore (`asia-southeast2`, *offline persistence* 50 MB).
+- **State Management:** Riverpod (`flutter_riverpod`).
+- **Testing:** `flutter_test`, `fake_cloud_firestore`, `firebase_auth_mocks`, dan `@firebase/rules-unit-testing`.
 
 ---
 
-## 📁 Project Structure
+## 🚀 Menjalankan Proyek
 
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
 ```
-CycleApps/
-├── docs/                               # Architecture specs and plans
-│   └── superpowers/
-│       ├── specs/2026-10-15-siklus-design.md
-│       └── plans/2026-10-15-siklus-mvp.md
-├── lib/
-│   ├── main.dart                       # App entry point & Firebase initialization
-│   ├── app.dart                        # MaterialApp & AuthGate
-│   ├── domain/                         # Pure domain models and cycle algorithms
-│   │   ├── date_key.dart               # Date normalization utilities (yyyy-MM-dd)
-│   │   ├── day_entry.dart              # Daily log entity & enums
-│   │   ├── cycle_predictor.dart        # Pure period detection & prediction
-│   │   └── cycle_profile.dart          # Shared profile model
-│   ├── data/                           # Repositories interacting with Firebase
-│   │   ├── auth_repository.dart        # Authentication wrapper
-│   │   ├── profile_repository.dart     # Profiles, member linking & invites
-│   │   └── day_repository.dart         # Per-day logging with offline cache
-│   ├── state/                          # Riverpod providers
-│   └── features/                       # UI screens (Auth, Calendar, Log, Settings)
-├── test/                               # Comprehensive unit and widget test suite
-├── firestore.rules                     # Declarative access rules for Firestore
-└── LICENSE                             # MIT License
+
+Untuk verifikasi aturan Firestore lokal (memerlukan JDK 21+ & Firebase CLI):
+```bash
+firebase emulators:exec --project demo-siklus --only firestore "npm --prefix firestore-tests test"
 ```
 
 ---
 
-## 🚀 Getting Started
+## 📖 Spesifikasi & Dokumentasi
 
-### Prerequisites
-
-1. **Flutter SDK** (v3.24+ / stable)
-2. **Node.js** (for Firebase CLI & Security Rules testing)
-3. **Firebase Account** (free Spark tier)
-
-### Setup Steps
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/m3n54/CycleApps.git
-   cd CycleApps
-   ```
-
-2. **Install Flutter dependencies:**
-   ```bash
-   flutter pub get
-   ```
-
-3. **Configure Firebase:**
-   Install FlutterFire CLI and link your Firebase project:
-   ```bash
-   dart pub global activate flutterfire_cli
-   flutterfire configure --platforms=android --android-package-name=com.menza.siklus
-   ```
-
-4. **Run Security Rules Tests (Firestore Emulator):**
-   ```bash
-   firebase emulators:exec --project demo-siklus --only firestore "npm --prefix firestore-tests test"
-   ```
-
-5. **Run the App:**
-   ```bash
-   flutter run
-   ```
+- [Modular 2.5D Soft-Clay Avatar Studio Spec](docs/superpowers/specs/2026-12-28-modular-avatar-studio-design.md)
+- [Siklus Design Spec](docs/superpowers/specs/2026-10-15-siklus-design.md)
+- [Panduan Update Android](docs/PANDUAN_UPDATE_ANDROID.md)
+- [Ultra Audit Report](ULTRA_AUDIT_REPORT.md)
 
 ---
 
-## 📖 Specifications & Development Plan
+## 📄 Lisensi
 
-Detailed engineering specifications and the test-driven implementation plan are maintained in the repository:
-- 📑 [Design Specification](docs/superpowers/specs/2026-10-15-siklus-design.md)
-- 📋 [Implementation Plan (TDD)](docs/superpowers/plans/2026-10-15-siklus-mvp.md)
-
----
-
-## 📄 License
-
-This project is open-source under the [MIT License](LICENSE).
+Proyek ini dirilis di bawah [MIT License](LICENSE).

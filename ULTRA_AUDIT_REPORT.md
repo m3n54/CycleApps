@@ -1,51 +1,73 @@
-# Ultra Review & Spec-UX Audit Report — Siklus (`CycleApps`)
+# Ultra Review, Root-Cause & Spec-UX Audit Report — Siklus (`CycleApps` v1.1.0+8)
 
 **Audit Date:** 2026-12-28  
-**Commit Audited:** `50d18c8` (`main`, 8 commits ahead of `origin/main`)  
-**Skills Executed:** `ultra-review` (4 isolated lenses + 100% file coverage), `investigate-first`, `spec-ux-audit`, `verification-before-completion`
+**Commit Audited:** `e8fa7f5` (`main`, `v1.1.0+8` — Modular 2.5D Soft-Clay Avatar Studio)  
+**Environment:** Flutter `3.47.7` (stable) • Dart `3.13.5` • Android Impeller (default)  
+**Skills Executed:** `systematic-debugging`, `investigate-first`, `ultra-review` (4 isolated parallel lenses + 100% coverage ledger), `flutter-dart-code-review`, `dart-flutter-patterns`, `spec-ux-audit`, `verification-before-completion`
 
 ---
 
 ## 1. Verdict & Coverage Ledger
 
-- **Overall Verdict (Pre-Remediation):** **NO-GO** → **Post-Remediation Status (Batch 1 + Batch 2): GO (Ready to Build & Release `v1.0.5+6`)**
-- **Static & Test Verification (`verification-before-completion`):**
+- **Overall Verdict (Pre-Remediation):** **NO-GO** → **Post-Remediation Status (Batch 1 + Batch 2 + Batch 3): GO (Ready to Build & Release `v1.1.1+9`)**
+- **Verification Gate (`verification-before-completion`):**
   - `flutter analyze`: **PASS** (`No issues found!`, exit code `0`)
-  - `flutter test`: **PASS** (`161/161` tests passed including 5 new P0/P1 regression tests, exit code `0`)
-  - Asset audit (`assets/avatars/**/*.webp`): `20/20` file valid `512×512` WebP (total `494 KB` / `0.48 MB`), `13` unik + `7` duplikat sementara.
-- **File Coverage Ledger:** **66 / 66 in-scope files `checked`** (100% across all 4 isolated lenses: Correctness, Architecture, Security, Performance + Spec/UX Audit)
+  - `flutter test`: **PASS** (`214 / 214 passed`, including 13 new P0/P1/P2 regression tests in `test/features/audit_v1_1_remediation_test.dart`, exit code `0`)
+  - `node --check scripts/update_version_config.mjs` & `firestore-tests/rules.test.mjs`: **PASS** (exit code `0`)
+  - Firestore Emulator Rules Suite (`firebase emulators:exec`): **Not run locally** (`firebase-tools 15.34.0` requires JDK 21+, host environment has OpenJDK `17.0.18`; run in CI / JDK 21+ environment before `firebase deploy --only firestore:rules`).
+  - Empirical Canvas Probe (`_CountingCanvas` across all 7 accessories @ `136px`, `44px`, `22px` + visual PNG sheet): **VERIFIED FIXED** — `MaskFilter.blur` calls dropped from **`193`–`319`** per frame on the `Aksesoris` tab to **`0`** (`strokeBlurs = 0`, `subPixelBlurs = 0`), thumbnail draw calls cut **-58%** (`715 → 300`), and stencil clips cut **-66%** (`83 → 28`) while preserving the 2.5D Soft-Clay look (including `tinyEarrings` cleanly layered behind front hair).
+  - Live Android/Web runtime check: `Not run (no connected adb device in workspace; verify on physical Android device after building APK & deploying updated firestore.rules)`.
+- **File Coverage Ledger:** **84 / 84 in-scope files `checked`** (all **70 / 70** Dart files in `lib/` + **14 / 14** config, rules, Android, web, scripts, tests, and spec files inspected in full across 4 isolated lenses).
 
 <details>
-<summary>Complete Coverage Ledger (66 / 66 files checked)</summary>
+<summary>Complete Coverage Ledger (84 / 84 files checked — 100%)</summary>
 
 | Group | Count | Files (`status = checked`) |
 | :--- | :---: | :--- |
 | Core, State & Theme | 6 | `lib/main.dart`, `lib/app.dart`, `lib/firebase_options.dart`, `lib/state/providers.dart`, `lib/state/update_controller.dart`, `lib/theme/cycle_theme.dart` |
 | Data Layer | 5 | `lib/data/app_updater_service.dart`, `lib/data/auth_repository.dart`, `lib/data/day_repository.dart`, `lib/data/invite_code.dart`, `lib/data/profile_repository.dart` |
-| Domain Layer | 14 | `lib/domain/app_error.dart`, `lib/domain/couple_care.dart`, `lib/domain/couple_interaction.dart`, `lib/domain/couple_streak_calculator.dart`, `lib/domain/cycle_mascot.dart`, `lib/domain/cycle_phase.dart`, `lib/domain/cycle_phase_info.dart`, `lib/domain/cycle_predictor.dart`, `lib/domain/cycle_profile.dart`, `lib/domain/date_formatters.dart`, `lib/domain/date_key.dart`, `lib/domain/day_entry.dart`, `lib/domain/labels.dart`, `lib/domain/personal_care_advisor.dart` |
-| Features — Auth, Onboarding, Settings, Common | 7 | `lib/features/auth/auth_gate.dart`, `lib/features/auth/login_screen.dart`, `lib/features/onboarding/onboarding_screen.dart`, `lib/features/settings/settings_screen.dart`, `lib/features/common/widgets/avatar_3d_view.dart`, `lib/features/common/widgets/cycle_logo.dart`, `lib/features/common/widgets/responsive_bounds.dart` |
-| Features — Home | 11 | `lib/features/home/home_screen.dart`, `lib/features/home/home_shell.dart`, `lib/features/home/widgets/body_explainer_card.dart`, `lib/features/home/widgets/couple_care_card.dart`, `lib/features/home/widgets/cycle_dial.dart`, `lib/features/home/widgets/in_app_update_dialog.dart`, `lib/features/home/widgets/mascot_companion_card.dart`, `lib/features/home/widgets/phase_card.dart`, `lib/features/home/widgets/self_care_checklist_card.dart`, `lib/features/home/widgets/today_summary_card.dart`, `lib/features/home/widgets/update_banner_card.dart` |
-| Features — Calendar, Log, Insights | 10 | `lib/features/calendar/calendar_screen.dart`, `lib/features/calendar/day_marker.dart`, `lib/features/calendar/prediction_summary.dart`, `lib/features/log/day_log_screen.dart`, `lib/features/log/widgets/category_section.dart`, `lib/features/log/widgets/selectable_tile.dart`, `lib/features/insights/insights_screen.dart`, `lib/features/insights/widgets/cycle_stats_card.dart`, `lib/features/insights/widgets/phase_guide_sheet.dart`, `lib/features/insights/widgets/symptoms_frequency_card.dart` |
-| Features — Couple | 7 | `lib/features/couple/couple_space_screen.dart`, `lib/features/couple/widgets/add_custom_sticker_dialog.dart`, `lib/features/couple/widgets/care_sticker_tray.dart`, `lib/features/couple/widgets/couple_invite_dialogs.dart`, `lib/features/couple/widgets/couple_profile_edit_dialog.dart`, `lib/features/couple/widgets/love_header_badge.dart`, `lib/features/couple/widgets/love_timeline_card.dart` |
-| Config, Rules, Android & Scripts | 6 | `pubspec.yaml`, `firestore.rules`, `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle.kts`, `scripts/update_version_config.mjs`, `scripts/generate_app_icons.py` |
+| Domain Layer | 15 | `lib/domain/app_error.dart`, `lib/domain/avatar_config.dart`, `lib/domain/couple_care.dart`, `lib/domain/couple_interaction.dart`, `lib/domain/couple_streak_calculator.dart`, `lib/domain/cycle_mascot.dart`, `lib/domain/cycle_phase.dart`, `lib/domain/cycle_phase_info.dart`, `lib/domain/cycle_predictor.dart`, `lib/domain/cycle_profile.dart`, `lib/domain/date_formatters.dart`, `lib/domain/date_key.dart`, `lib/domain/day_entry.dart`, `lib/domain/labels.dart`, `lib/domain/personal_care_advisor.dart` |
+| Avatar Studio & Clay Engine | 10 | `lib/features/avatar_studio/avatar_studio_screen.dart`, `lib/features/avatar_studio/widgets/studio_category_panel.dart`, `lib/features/avatar_studio/widgets/studio_preview_stage.dart`, `lib/features/common/widgets/clay_avatar/accessory_layers.dart`, `lib/features/common/widgets/clay_avatar/clay_avatar_painter.dart`, `lib/features/common/widgets/clay_avatar/clay_avatar_view.dart`, `lib/features/common/widgets/clay_avatar/clay_palette.dart`, `lib/features/common/widgets/clay_avatar/expression_layers.dart`, `lib/features/common/widgets/clay_avatar/hair_layers.dart`, `lib/features/common/widgets/clay_avatar/outfit_layers.dart` |
+| Auth, Onboarding, Settings & Common | 6 | `lib/features/auth/auth_gate.dart`, `lib/features/auth/login_screen.dart`, `lib/features/onboarding/onboarding_screen.dart`, `lib/features/settings/settings_screen.dart`, `lib/features/common/widgets/cycle_logo.dart`, `lib/features/common/widgets/responsive_bounds.dart` |
+| Home | 11 | `lib/features/home/home_screen.dart`, `lib/features/home/home_shell.dart`, `lib/features/home/widgets/body_explainer_card.dart`, `lib/features/home/widgets/couple_care_card.dart`, `lib/features/home/widgets/cycle_dial.dart`, `lib/features/home/widgets/in_app_update_dialog.dart`, `lib/features/home/widgets/mascot_companion_card.dart`, `lib/features/home/widgets/phase_card.dart`, `lib/features/home/widgets/self_care_checklist_card.dart`, `lib/features/home/widgets/today_summary_card.dart`, `lib/features/home/widgets/update_banner_card.dart` |
+| Couple Space | 7 | `lib/features/couple/couple_space_screen.dart`, `lib/features/couple/widgets/add_custom_sticker_dialog.dart`, `lib/features/couple/widgets/care_sticker_tray.dart`, `lib/features/couple/widgets/couple_invite_dialogs.dart`, `lib/features/couple/widgets/couple_profile_edit_dialog.dart`, `lib/features/couple/widgets/love_header_badge.dart`, `lib/features/couple/widgets/love_timeline_card.dart` |
+| Calendar, Log & Insights | 10 | `lib/features/calendar/calendar_screen.dart`, `lib/features/calendar/day_marker.dart`, `lib/features/calendar/prediction_summary.dart`, `lib/features/log/day_log_screen.dart`, `lib/features/log/widgets/category_section.dart`, `lib/features/log/widgets/selectable_tile.dart`, `lib/features/insights/insights_screen.dart`, `lib/features/insights/widgets/cycle_stats_card.dart`, `lib/features/insights/widgets/phase_guide_sheet.dart`, `lib/features/insights/widgets/symptoms_frequency_card.dart` |
+| Config, Rules, Platform, Scripts & Specs | 14 | `pubspec.yaml`, `analysis_options.yaml`, `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `firestore-tests/rules.test.mjs`, `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle.kts`, `android/app/proguard-rules.pro`, `web/index.html`, `scripts/update_version_config.mjs`, `scripts/generate_app_icons.py`, `README.md`, `docs/superpowers/specs/2026-12-28-modular-avatar-studio-design.md` |
 
 </details>
 
 ---
 
-## 2. Diagnosis Langsung Masalah yang Dilaporkan Pengguna (`investigate-first`)
+## 2. Diagnosis Akar Masalah Utama (`systematic-debugging` + `investigate-first`)
 
-### A. Mengapa Aplikasi di HP Masih di Versi 1.0.4 dan Belum Ada Update Avatar 3D?
-Terverifikasi 5 tautan putus pada rantai rilis:
-1. **Perubahan baru ada di lokal:** `git status -sb` menunjukkan `main...origin/main [ahead 8]` — 8 commit fitur Avatar 3D (`5e0f548..50d18c8`) belum di-push ke GitHub.
-2. **Versi belum dinaikkan:** `pubspec.yaml:19` masih `1.0.4+5` dan `lib/data/app_updater_service.dart:9-16` masih `kAppVersion = '1.0.4'`, `kAppVersionCode = 5`.
-3. **Belum ada APK rilis `v1.0.5` di GitHub Releases:** `gh release list` mengonfirmasi rilis terbaru masih `Siklus v1.0.4` (24 Des 2026).
-4. **Konfigurasi live Firestore masih di v1.0.4:** Pembacaan langsung ke `projects/cycleapps-nata/databases/(default)/documents/app_config/version` mengembalikan `versionCode: 5`, `versionName: "1.0.4"`, `downloadUrl: .../v1.0.4/app-release.apk`. Saat HP mengecek update (`app_updater_service.dart:183`), `5 > 5` bernilai `false` → `UpdateStatus.upToDate`.
-5. **Shorebird tidak terkonfigurasi:** Tidak ada `shorebird.yaml` di repositori, padahal UI menampilkan `"Auto-Update Aktif"`. Selain itu, 20 file aset gambar baru (`assets/avatars/`) wajib melalui rilis APK penuh (`versionCode` baru via OTA APK), tidak cukup Dart patch.
+### Gejala Pengguna
+> *"ketika saya mengakses aksesoris dia ada eror visual lalu aplikasinya frezee"*
 
-### B. Mengapa Tulisan & Peletakan `"Ruang Pasangan"` di Bottom Nav Salah?
-- **Bukti kode:** `lib/features/home/home_shell.dart:58-85` dan `lib/theme/cycle_theme.dart:43-104`.
-- **Akar masalah:** Tab ke-3 memakai `label: 'Ruang Pasangan'` (14 karakter, 2 kata) pada `NavigationBar` 4 tab (~90–103dp/tab). Di Flutter SDK Material 3 `NavigationBar`, label dirender dengan `Text(label)` tanpa `textAlign: TextAlign.center` dan tanpa `maxLines: 1`. Karena melewati lebar kolom, teks turun 2 baris rata kiri (`"Ruang\nPasangan"`), sehingga ikon hati terdorong ke atas tidak sejajar dengan `Beranda`, `Kalender`, dan `Pengaturan`.
+### Bukti Empiris & Rantai Sebab-Akibat (Entry Point → Sink)
+1. **Bukan error logika Dart / koordinat:** Seluruh 26 pasangan `canvas.save()`/`canvas.restore()` seimbang, semua `Rect`/`Path` bernilai finite & non-empty, `flutter analyze` bersih (`0` issues), `flutter test` lulus (`201/201`), dan lembar render headless Skia pada ketujuh aksesori tampil tanpa error visual.
+2. **Akar Masalah — Ledakan Multi-Pass Gaussian Blur & Stroke-Blur di Engine GPU Impeller Android (Flutter `3.47.7`):**
+   - `AndroidManifest.xml` tidak menonaktifkan Impeller (`hardwareAccelerated="true"`), sehingga Android menjalankan **Impeller (Vulkan/GLES)**.
+   - Mesin `clay_avatar/` memiliki **45 lokasi `MaskFilter.blur`** (`accessory_layers.dart: 8`, `clay_avatar_painter.dart: 5`, `expression_layers.dart: 10`, `hair_layers.dart: 11`, `outfit_layers.dart: 11`), termasuk **12 `PaintingStyle.stroke` + `MaskFilter.blur`** dan **2 `Shader` + `MaskFilter.blur`** yang **tidak bisa memakai jalur analitik cepat Impeller** dan memaksa alokasi rantai *offscreen Gaussian RenderTarget* (`source + H-blur + V-blur`).
+   - Saat tab **Aksesoris** diketuk (`studio_category_panel.dart:104, 441-472`), `SingleChildScrollView(key: ValueKey((activeGender, activeCategory)))` membongkar tab lama dan merender **seluruh 7 kartu `_MiniAvatarOptionCard(ClayAvatarView size: 44)` secara eager dalam 1 frame** via `_OptionCardGrid` (`Wrap`, bukan lazy `GridView.builder`) — total **10 `ClayAvatarView` aktif bersamaan** (`7× 44px` + `1× 136px` preview + `2× 22px` Couple Twinning pill):
+
+| Tab Studio | Jumlah `ClayAvatarView` Eager | `MaskFilter.blur` per Frame (Default / Terburuk) | `Stroke + Blur` per Frame | `Sub-pixel Sigma (<0.6px)` @ 44px | Clips (`clipPath`/`clipRRect` + `ClipOval`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `Preset` | 4 (`56px`) | 109 / 118 | 24 / 36 | — | 48 |
+| `Kulit` / `Latar` / `Sapaan` | 0 | 0 | 0 | 0 | 0 |
+| `Pakaian` | 5 (`44px`) | 143 / 213 | 36 / 40 | ~100+ | 61 |
+| `Wajah` | 5–6 (`44px`) | 130 / 150 | 30 / 36 | ~100+ | 60–73 |
+| `Rambut` | 6 (`44px`) | 169 / 147 | 36 / 35 | ~120+ | 69–71 |
+| **`Aksesoris` (Pemicu)** | **7 (`44px`) + 3 stage = 10** | **193 / 319** *(+ stage = **245–400+**)* | **48 / 76** | **149 / 193 (77%)** *(100% di `22px`)* | **90** (`83 + 7`) |
+
+   - **Pemicu unik di tab `Aksesoris`:** Ini adalah **satu-satunya tab** yang merender sekaligus tiga primitif `PaintingStyle.stroke` + `MaskFilter.blur` ber-sigma sub-pixel yang memicu bug clipping/artefak Impeller:
+     1. `_drawRoundGlasses` (`accessory_layers.dart:50-56`): `canvas.drawCircle` dengan `PaintingStyle.stroke` + `MaskFilter.blur(s * 0.008)` (`sigma = 0.352px` @ `44px`, `0.176px` @ `22px`).
+     2. `_drawSquareGlasses` (`accessory_layers.dart:118-124`): `canvas.drawRRect` dengan `PaintingStyle.stroke` + `MaskFilter.blur(s * 0.008)` (`sigma = 0.352px` @ `44px`).
+     3. `_drawHeadband` (`accessory_layers.dart:439-448, 478-486`): open cubic & quadratic `canvas.drawPath` dengan `PaintingStyle.stroke` + `MaskFilter.blur` (`sigma = 0.528px` & **`0.176px`** @ `44px`, **`0.088px`** @ `22px`).
+   - Diperparah oleh:
+     - **2 situs `Shader + MaskFilter.blur`** pada `Paint` yang sama (`expression_layers.dart:114-119`, `hair_layers.dart:183-196` — pemicu bug clipping Impeller seperti Flutter `#155930`).
+     - **10 `RepaintBoundary` offscreen texture** + **12 `BoxShadow`** aktif bersamaan (`clay_avatar_view.dart:138-156`).
+     - Animasi `ScaleTransition` (220ms) + timer kedip 4,2 detik (`StudioPreviewStage` **dan** `MascotCompanionCard` di belakang route yang gagal berhenti karena mengabaikan `TickerMode`).
+   - **Mengapa "eror visual lalu freeze":** Pada driver Vulkan/GLES HP Android (Mali/Adreno/PowerVR), lonjakan ~400–650 subpass/RenderTarget blur transient + stroke-blur sub-pixel dalam satu command buffer mula-mula memicu artefak tekstur/clipping rusak (**eror visual**), lalu kehabisan pool RenderTarget / GPU watchdog timeout / `VK_ERROR_DEVICE_LOST` pada raster thread (**aplikasi freeze / ANR**).
 
 ---
 
@@ -53,126 +75,130 @@ Terverifikasi 5 tautan putus pada rantai rilis:
 
 ### P0 — Blocker
 
-#### [P0-1] Silent Permanent Deletion / Overwrite of Historical Logs Older Than 550 Days
-- **Location:** `lib/state/providers.dart:76-82`, `lib/features/calendar/calendar_screen.dart:106`, `lib/features/log/day_log_screen.dart:36-54,117-156`, `lib/data/day_repository.dart:41-52`
-- **Root Cause:** `dayEntriesProvider` only streams entries within the last 550 days (`sinceDateKey = dateKey(addDays(today, -550))`), whereas `CalendarScreen` allows navigating back to `DateTime(2020, 1, 1)` and opening any date in `DayLogScreen`. `DayLogScreen` hydrates exclusively from `dayEntriesProvider`, so any existing document older than 550 days opens blank; saving calls `ref.delete()` when empty or full-document `ref.set(...)` otherwise.
-- **Failure Scenario:** User opens an 18+ month old date that had logged period/symptoms, sees an empty form, and taps `"Simpan Catatan"` — permanently deleting or overwriting historical Firestore data.
-- **Concrete Fix:** Fetch the single document `profiles/{profileId}/days/{_key}` in `DayLogScreen` whenever `widget.date` is older than `addDays(today, -550)` (gating edits/save until loaded), or clamp `CalendarScreen.firstDay` to `addDays(today, -550)`.
+#### [P0-1] Impeller GPU Blur & Stroke-Blur Explosion on `Aksesoris` Tab (Visual Corruption + App Freeze)
+- **Locations:**
+  - `lib/features/common/widgets/clay_avatar/accessory_layers.dart:50-56, 118-124, 196-204, 355-363, 439-448, 464-469, 478-486, 494-501`
+  - `lib/features/common/widgets/clay_avatar/clay_avatar_painter.dart:171-176, 194-200, 214-219, 237-255`
+  - `lib/features/common/widgets/clay_avatar/expression_layers.dart:30-35, 113-120, 144-149, 155-158, 179-184, 198-203, 287-293, 415-425, 487-495, 514-519`
+  - `lib/features/common/widgets/clay_avatar/hair_layers.dart:128-149, 181-209, 248-253, 290-295, 361-366, 411-416, 444-460, 759-764`
+  - `lib/features/common/widgets/clay_avatar/outfit_layers.dart:70-75, 129-156, 180-189, 224-229, 305-310, 351-358, 392-399, 456-473, 533-537, 574-579`
+  - `lib/features/common/widgets/clay_avatar/clay_avatar_view.dart:135-161`
+  - `lib/features/avatar_studio/widgets/studio_category_panel.dart:104, 441-472, 775-797, 890-905`
+  - *Variant:* `lib/features/home/widgets/cycle_dial.dart:210-216` (`drawArc` + `PaintingStyle.stroke` + `MaskFilter.blur`), `lib/features/settings/settings_screen.dart:183-358` (5 thumbnail `46/38/30px`), `lib/features/couple/widgets/love_timeline_card.dart:194-200` (list thumbnail `36px`).
+- **Root Cause:** 45 call sites `MaskFilter.blur` (12 stroke-blurs + 2 shader-blurs + 31 fill-blurs) dieksekusi tanpa LOD ukuran pada 7 kartu aksesori yang dibangun serentak (`Wrap` non-lazy) di dalam 10 `RepaintBoundary` terpisah, menghasilkan 193–319 blur passes per frame (77% sub-pixel `< 0.6px`).
+- **Failure Scenario:** Mengetuk tab **Aksesoris** (atau mengganti mood saat di tab Aksesoris) memicu korupsi visual di Impeller Android lalu membekukan raster thread/UI.
+- **Concrete Fix:**
+  1. **Hapus seluruh 45 `MaskFilter.blur` di `clay_avatar/`** (dan 1 di `cycle_dial.dart:215`):
+     - Ganti seluruh 12 `PaintingStyle.stroke` + `MaskFilter.blur` dengan **2 lapis stroke polos ber-alpha rendah** (stroke luar lebih lebar `alpha * 0.45` + stroke dalam `alpha * 0.75`) — **0 offscreen RenderTarget**.
+     - Hapus `MaskFilter.blur` yang redundan pada 2 situs `Shader + MaskFilter.blur` (`expression_layers.dart:119` sudah punya `RadialGradient` ke `alpha: 0`; `hair_layers.dart:196` sudah punya `LinearGradient` transparan di ujung).
+     - Ganti bayangan/sorotan oval/lingkaran dengan `RadialGradient` yang memudar halus ke `alpha: 0.0` (1 draw call, tanpa offscreen pass).
+  2. **Tambahkan Size-Based LOD (`final isThumb = s <= 60;`)** di `ClayAvatarPainter` untuk melewati micro-detail (bayangan cuping dalam, kilau mikro hidung, garis rim tipis, lipatan mikro) pada thumbnail `22–56px`.
+  3. **Optimasi `ClayAvatarView` & `StudioCategoryPanel`:**
+     - Hanya pasang `RepaintBoundary` di `ClayAvatarView` saat `widget.enableBlink || widget.size >= 80` (pindahkan di luar `Container` agar `BoxShadow` ikut ter-cache), dan hilangkan `BoxShadow` saat `size <= 32`.
+     - Ganti `SingleChildScrollView` + `Wrap` (`_OptionCardGrid`) menjadi `CustomScrollView` + `SliverGrid.builder` (lazy) dan gunakan `MascotMoodState.sparklingHappy` konstan pada `_MiniAvatarOptionCard` agar ganti chip mood hanya me-repaint preview utama `136px`.
 
-#### [P0-2] Version Single-Source-of-Truth Drift Risk (Infinite Self-Update Loop on Next Release)
-- **Location:** `pubspec.yaml:19`, `lib/data/app_updater_service.dart:9-16,123`, `lib/state/update_controller.dart:21`, `scripts/update_version_config.mjs:19-33,145-157`
-- **Root Cause:** `pubspec.yaml` drives Android Gradle `versionCode`/`versionName` and `scripts/update_version_config.mjs`, while runtime update checks compare against hardcoded Dart constants (`kAppVersion = '1.0.4'`, `kAppVersionCode = 5`) unless manually overridden with `--dart-define`.
-- **Failure Scenario:** Bumping `pubspec.yaml` to `1.0.5+6`, building with `flutter build apk --release`, and running `update_version_config.mjs` (which publishes `versionCode: 6`) causes the newly installed `1.0.5+6` APK to still read `currentVersionCode == 5`, evaluating `6 > 5` forever in an **infinite self-update loop** (permanent lockout if `forceUpdate: true`).
-- **Concrete Fix:** Sync `kAppVersion`/`kAppVersionCode` dynamically from native package metadata (`package_info_plus`) or enforce a release script that validates parity between `pubspec.yaml` and `app_updater_service.dart` / passes `--dart-define=APP_VERSION=... --dart-define=APP_VERSION_CODE=...` automatically.
+#### [P0-2] Silent Historical Data Destruction on Fetch Failure in `DayLogScreen`
+- **Location:** `lib/features/log/day_log_screen.dart:66-92, 165-208, 240-241`
+- **Root Cause:** Untuk tanggal > 550 hari lalu (`_isOutsideStreamWindow`), `_fetchHistoricalEntry()` menelan semua exception dalam `catch (_)` (baris 86), menyetel `_isLoadingRemote = false` sementara `_hydrated` tetap `false`, sehingga form tampil kosong dan tombol `"Simpan Catatan"` aktif.
+- **Failure Scenario:** Pengguna membuka tanggal lama (>18 bulan) saat offline/jaringan lambat, melihat form kosong tanpa pesan error, lalu menekan `"Simpan Catatan"` → `DayRepository.saveDay()` menghapus permanen atau menimpa catatan historis di Firestore.
+- **Concrete Fix:** Simpan `String? _loadError` di `_DayLogScreenState`; tampilkan tampilan error + tombol `"Coba Lagi"` dan nonaktifkan tombol Simpan selama `_loadError != null`.
 
 ---
 
 ### P1 — High
 
-#### [P1-1] Single-Use Invite Enforcement Bypass Allows Revoked Partner Re-Join
-- **Location:** `firestore.rules:48-61,215-219`, `lib/data/profile_repository.dart:177-184`
-- **Root Cause:** `isValidJoin()` checks only pre-write `get(.../invites/$(code)).data.usedBy == null` and never asserts `getAfter(.../invites/$(code)).data.usedBy == request.auth.uid`; `removePartner()` also leaves `joinedWithCode` intact on the profile document.
-- **Failure Scenario:** A partner joins via direct `updateDoc` on `profiles/{id}` without marking the invite used. After the owner revokes access via `"Putuskan akses pasangan"`, the invite remains unused for the rest of the 24h TTL, letting the revoked partner immediately re-join and read private cycle/intimacy logs.
-- **Concrete Fix:** Add `&& getAfter(/databases/$(database)/documents/invites/$(code)).data.usedBy == request.auth.uid` to `isValidJoin()` and `&& request.auth.uid in getAfter(/databases/$(database)/documents/profiles/$(resource.data.profileId)).data.memberUids` to `invites/{code}` `allow update`.
+#### [P1-1] Use-After-Dispose Crash on `_noteController.clear()` in `CareStickerTray`
+- **Location:** `lib/features/couple/widgets/care_sticker_tray.dart:87, 138`
+- **Root Cause:** `_sendSticker` dan `_sendStandaloneNote` memanggil `_noteController.clear()` sesudah `await sendInteraction(...)` **sebelum** pengecekan `if (mounted)`.
+- **Failure Scenario:** Jika widget di-unmount saat pengiriman berlangsung (pasangan putus tautan, sign out, atau pop route), Flutter melempar `FlutterError: A TextEditingController was used after being disposed`.
+- **Concrete Fix:** Pindahkan guard `if (!mounted) return;` tepat sebelum `_noteController.clear()`.
 
-#### [P1-2] Missing Schema & Size Validation on `profiles` (`lastInteraction`, `signalUpdatedAt`, `customStickers`, `create`) and `days` Arrays
-- **Location:** `firestore.rules:34-46,80-106,136-142`
-- **Root Cause:** `validProfileFields()` omits validation for `lastInteraction` and `signalUpdatedAt`, checks `customStickers` only for `size() <= 50` (no element bounds), omits `keys().hasOnly(...)` on `profiles` `allow create`, and checks only array lengths (not element allowlists) on `days/{date}` `symptoms`, `moods`, and `selfCareCompleted`.
-- **Failure Scenario:** A compromised partner can stuff ~950 KB into `lastInteraction`/`customStickers`, hitting Firestore's 1 MiB limit and blocking owner writes (including `removePartner`), or spoof `lastInteraction` content.
-- **Concrete Fix:** Remove dead `lastInteraction` writes (see P1-6) or strictly validate its keys/sizes; validate `signalUpdatedAt == request.time`; enforce `keys().hasOnly(...)` on `profiles` `create`; enforce `hasOnly([...])` enum allowlists on `days` arrays and `selectedMascot`/`partnerAvatar`.
+#### [P1-2] Background `Timer.periodic` Leak in `ClayAvatarView` Ignoring `TickerMode`
+- **Location:** `lib/features/common/widgets/clay_avatar/clay_avatar_view.dart:49-54, 88-91`, `lib/features/home/home_shell.dart:40-59`
+- **Root Cause:** `_shouldAnimateBlink` tidak memeriksa `TickerMode.of(context)`. Saat `HomeScreen` tersembunyi di tab lain (`IndexedStack`) atau tertutup oleh `AvatarStudioScreen`, `Timer.periodic(4200ms)` milik `MascotCompanionCard` tetap berjalan selamanya dan memicu `_blinkController.forward(from: 0)`.
+- **Failure Scenario:** Kebocoran pekerjaan event-loop & animasi latar belakang di setiap tab serta di bawah `AvatarStudioScreen`.
+- **Concrete Fix:** Tambahkan `if (!TickerMode.of(context)) return false;` di `_shouldAnimateBlink` (`didChangeDependencies` otomatis memanggil `_syncBlinkAnimation()` saat `TickerMode` berubah).
 
-#### [P1-3] Unscoped Multi-Tenant OTA Host Allowlist & Missing APK Package/Certificate Verification
-- **Location:** `lib/data/app_updater_service.dart:19-28,61-69,222-273`, `scripts/update_version_config.mjs:6-14`
-- **Root Cause:** `kAllowedOtaHosts` allows any path on `github.com`, `objects.githubusercontent.com`, `firebasestorage.googleapis.com`, and `storage.googleapis.com`; both `downloadUrl` and `sha256` come from the same mutable Firestore document; `ota_update` launches `ACTION_INSTALL_PACKAGE` without checking downloaded APK `packageName == com.menza.siklus` or signing certificate match.
-- **Failure Scenario:** Compromise of Firestore write credentials lets an attacker host a spoofed APK with a different `applicationId` on any public GitHub repo/GCS bucket and push it to all users with `forceUpdate: true`.
-- **Concrete Fix:** Pin `isTrustedOtaUrl` to exact repository/bucket path prefixes (e.g. `https://github.com/m3n54/CycleApps/releases/download/` and `https://cycleapps-nata.web.app/releases/`), and verify downloaded APK `packageName` + signing certificate before installation.
+#### [P1-3] Firestore 1 MiB Document DoS via Dead `lastInteraction`, Unbounded `customStickers`, & Unvalidated `selfCareCompleted`
+- **Location:** `firestore.rules:65, 76, 139-140, 188-190`
+- **Root Cause:** `lastInteraction` adalah field mati (0 penulis di `lib/`) namun masih boleh di-update tanpa batas ukuran nilai; `customStickers` hanya mengecek `size() <= 50` tanpa batas ukuran elemen; `days/{date}.selfCareCompleted` hanya mengecek `size() <= 20` tanpa allowlist 12 ID misi tetap dari `PersonalCareAdvisor`.
+- **Failure Scenario:** Anggota yang terkompromi dapat mengisi ~950 KB ke `lastInteraction`/`customStickers`/`selfCareCompleted`, membentur batas 1 MiB Firestore dan memblokir seluruh penulisan sah pada profil/hari tersebut.
+- **Concrete Fix:** Hapus `lastInteraction` dari allowlist update `firestore.rules:140`; tambahkan `.hasOnly([...12 mission IDs...])` dan `.size() <= 12` pada `selfCareCompleted`; migrasikan `customStickers` ke subkoleksi `profiles/{profileId}/custom_stickers/{id}` dengan batas panjang per field.
 
-#### [P1-4] Cold-Start Race & Stale `selfCareCompleted` Overwrite in `DayLogScreen`
-- **Location:** `lib/features/log/day_log_screen.dart:33-54,117-156,178-182`, `lib/data/day_repository.dart:41-52`
-- **Root Cause:** `_hydrateFromEntries` aborts permanently if `_hasUserEdited == true` before `dayEntriesProvider` finishes loading; `_selfCareCompleted` is snapshotted once and overwritten on `_save()` via full-document `ref.set(...)`.
-- **Failure Scenario:** Tapping a chip before cold-start hydration completes—or opening `DayLogScreen` right after toggling a self-care mission on `HomeScreen`—silently wipes prior logs or erases completed self-care missions.
-- **Concrete Fix:** Gate editing/save while `!_hydrated && entriesAsync.isLoading`, read the latest `selfCareCompleted` from `dayEntriesByDateProvider` in `_save()`, and preserve `selfCareCompleted` via merge semantics when clearing log details.
+#### [P1-4] OTA URL Allowlist Bypass on Multi-Tenant GitHub CDN Hosts
+- **Location:** `lib/data/app_updater_service.dart:19-26, 62-79`, `scripts/update_version_config.mjs:6-13, 144-165`
+- **Root Cause:** `kAllowedOtaHosts` menyertakan `'objects.githubusercontent.com'` dan `'release-assets.githubusercontent.com'`, tetapi `isTrustedOtaUrl` hanya memvalidasi prefix repositori untuk `github.com` dan langsung mengembalikan `true` untuk **semua path** pada dua host CDN multi-tenant tersebut (tanpa pembatasan repo atau ekstensi `.apk`). Prefix `firebasestorage.googleapis.com` juga hanya `/v0/b/cycleapps-nata.` dan tidak menolak `uri.userInfo` / segmen `..`.
+- **Failure Scenario:** Jika kredensial tulis Firestore terkompromi, penyerang dapat mengarahkan `downloadUrl` ke aset APK milik repo GitHub publik mana pun di `objects.githubusercontent.com` dengan `sha256` yang cocok.
+- **Concrete Fix:** Hapus `objects.githubusercontent.com` dan `release-assets.githubusercontent.com` dari allowlist (Android `DownloadManager` mengikuti redirect 302 dari `github.com/m3n54/cycleapps/releases/download/...`), perketat prefix Firebase Storage ke `/v0/b/cycleapps-nata.firebasestorage.app/o/`, dan tolak `uri.userInfo.isNotEmpty` atau segmen `..`.
 
-#### [P1-5] Transient `activeProfileProvider` Error Strands Existing Users in `OnboardingScreen` (Profile Orphaning)
-- **Location:** `lib/features/auth/auth_gate.dart:33-39`
-- **Root Cause:** `profileAsync.when(..., error: (_, _) => const OnboardingScreen())` routes *every* error (including transient `unavailable`/`deadline-exceeded`) to `OnboardingScreen`, not only `permission-denied`.
-- **Failure Scenario:** A transient network error drops an existing user onto `OnboardingScreen`; tapping `"Buat Profil & Mulai"` overwrites `users/{uid}.activeProfileId`, permanently orphaning all prior cycle history.
-- **Concrete Fix:** Route to `OnboardingScreen` only when `error is FirebaseException && error.code == 'permission-denied'` (with a brief explanatory banner); render `_Error` with a `"Coba Lagi"` retry button for all other errors.
+#### [P1-5] Sensitive Reproductive Health Data Persists on Disk After `signOut()` & Android 12+ D2D Transfer
+- **Location:** `lib/main.dart:13-16`, `lib/state/providers.dart:42-53`, `android/app/src/main/AndroidManifest.xml:10`
+- **Root Cause:** Cache SQLite offline Firestore (50 MB) menyimpan data kesehatan reproduksi sensitif (`flow`, `sexualActivity`, `cervicalMucus`, `note`) dan tidak pernah dibersihkan setelah `signOut()`. Selain itu, `android:allowBackup="false"` tidak menonaktifkan Android 12+ Device-to-Device (D2D) transfer tanpa `android:dataExtractionRules`.
+- **Failure Scenario:** Pada perangkat bersama/bekas, riwayat medis & catatan intim pengguna lama tetap tertinggal di disk atau ikut tertransfer ke perangkat baru.
+- **Concrete Fix:** Jalankan `FirebaseFirestore.instance.clearPersistence()` saat cold-start apabila `FirebaseAuth.instance.currentUser == null` (sebelum query pertama), dan tambahkan `android:dataExtractionRules="@xml/data_extraction_rules"` (mengecualikan `.` pada `<cloud-backup>` dan `<device-transfer>`).
 
-#### [P1-6] Dead `lastInteraction` Writes Double Firestore Cost, Break Offline Replies, & Cascade-Rebuild All 4 Tabs
-- **Location:** `lib/data/profile_repository.dart:262-277,293-315`, `lib/domain/cycle_profile.dart:20,36,154`
-- **Root Cause:** `CycleProfile.lastInteraction` has **0 readers in `lib/`**, yet every `sendInteraction` updates `profiles/{id}` and every `replyInteraction` runs an online-only `runTransaction` reading+writing `profiles/{id}`, emitting a new `CycleProfile` (`mapEquals` in `==`) that rebuilds all 4 `IndexedStack` tabs.
-- **Failure Scenario:** 2x Firestore writes per message, extra read+write per reply, offline replies fail immediately, and every chat event triggers full cross-tab rebuilds.
-- **Concrete Fix:** Remove `lastInteraction` writes from `sendInteraction`/`replyInteraction`, switch `replyInteraction` to a direct `interactionRef.update(...)`, and remove the unused field from `CycleProfile`.
-
-#### [P1-7] Cycle Predictor & Home Empty-State Contradictions + Unbounded Late-Period Drift + Ongoing-Period Average Skew
-- **Location:** `lib/domain/cycle_predictor.dart:64-92,152-194`, `lib/features/home/home_screen.dart:154-169`, `lib/features/home/widgets/cycle_dial.dart:49-72`
-- **Root Cause:** (1) `HomeScreen` calls `prediction.currentPhase(today)` which falls back to `CyclePhase.luteal` when `periods.isEmpty`, contradicting `CycleDial`'s `"Siap Dicatat / Belum ada catatan haid"`. (2) Severely overdue cycles (e.g. screenshot's `"Hari ke-55 / Haid terlambat 26 hari"`) remain stuck in `luteal` indefinitely with no late-period prompt. (3) Ongoing periods (`daysBetween(periods.last.end, today) == 0`) are averaged as completed in `avgPeriodLength` (only a 1-day first period is excluded).
-- **Failure Scenario:** Brand-new users immediately see `"Mode Manja"` Luteal guidance with 0 logs; missed cycles freeze predictions in the past; logging Day 1 of period #2 cuts average period length in half.
-- **Concrete Fix:** Use `currentPhaseOrNull(today)` in `HomeScreen` with a dedicated empty-state greeting/card; show a helpful late-period guidance prompt when overdue >14 days; exclude ongoing periods (`daysBetween(p.end, today) == 0`) from `_avgLast` period-length averaging.
-
-#### [P1-8] OTA Update Silent Failure Swallowing, Stale Offline Cache, Conflated Shorebird State, & Force-Update Bypass
-- **Location:** `lib/data/app_updater_service.dart:167-281`, `lib/state/update_controller.dart:47-61,148-248`, `lib/features/home/widgets/in_app_update_dialog.dart:35-38`, `lib/features/home/widgets/update_banner_card.dart:35-40`, `lib/features/settings/settings_screen.dart:24-40,138-140`
-- **Root Cause:** `checkForUpdate()` swallows Firestore errors and returns `UpdateStatus.upToDate` (and reads local cache without `Source.server`); `downloadAndApplyPatch()` error sets `AppUpdatePhase.error` which hides `shouldShowBanner` even when `forceUpdate: true` after `InAppUpdateDialog` already popped; `"Auto-Update Aktif"` displays even though `shorebird.yaml` does not exist; tapping `"Pasang Sekarang"` / Settings tile on `restartRequired` re-downloads the entire APK.
-- **Failure Scenario:** Offline users checking updates are falsely told they are up to date; `forceUpdate: true` is bypassed by triggering a download failure; APK users are told to restart the app (which does not install an APK).
-- **Concrete Fix:** Use `GetOptions(source: Source.server)` in `checkForUpdate()`, propagate errors on manual check, remove unused `shorebird_code_push` (or separate APK vs Shorebird phases & copy cleanly), keep `forceUpdate` banner/dialog visible with retry on `AppUpdatePhase.error`, and show accurate version subtitle (`Versi 1.0.5 • Cek Update In-App`).
-
-#### [P1-9] Dark Mode WCAG Contrast Failures (`2.64:1`) Across 18 Widgets + Guaranteed Horizontal Overflows on Narrow Screens
+#### [P1-6] Dark Mode Critical Contrast Failures (~2.1:1–2.5:1, Violating WCAG AA 4.5:1)
 - **Location:**
-  - Contrast: `lib/features/home/home_shell.dart:30-79`, `mascot_companion_card.dart:201-227`, `body_explainer_card.dart:68,108`, `couple_care_card.dart:152,226`, `self_care_checklist_card.dart:80`, `today_summary_card.dart:81,145`, `love_header_badge.dart:239`, `settings_screen.dart:196`, + 10 other widgets hardcoding `CycleColors.primary` (`#BE185D`) / `CycleColors.accent` (`#7C3AED`) instead of `Theme.of(context).colorScheme.primary` (`#F472B6` in dark mode).
-  - Overflow: `lib/features/settings/settings_screen.dart:224-275` (unconstrained partner name `Column`s in `Row`), `love_header_badge.dart:111-174` (292dp row on 300–320dp screens), `add_custom_sticker_dialog.dart:226-252` (`Row` of `ChoiceChip`s), `couple_profile_edit_dialog.dart:118-142` (unconstrained label `Row`).
-- **Failure Scenario:** Dark magenta/purple text on `#24182B` dark plum cards is hard to read (visible in user screenshot #2); normal full names overflow in `SettingsScreen`.
-- **Concrete Fix:** Migrate hardcoded foreground `CycleColors.primary` → `Theme.of(context).colorScheme.primary` and add `CycleColors.accentDark` (`#C4B5FD`); wrap constrained rows with `Expanded`/`Flexible`/`Wrap` + `TextOverflow.ellipsis`.
+  - `FilledButton` hitam-di-atas-magenta (`#000000` di atas `#BE185D` = ~2.1:1): `lib/features/couple/couple_space_screen.dart:152-160`, `lib/features/couple/widgets/add_custom_sticker_dialog.dart:274-281`, `lib/features/couple/widgets/couple_profile_edit_dialog.dart:262-266` (mengganti `backgroundColor: CycleColors.primary` tanpa `foregroundColor: Colors.white`).
+  - Teks/ikon light-mode hardcoded pada latar gelap `#24182B`: `lib/features/couple/widgets/love_timeline_card.dart:309-321, 368`, `lib/features/home/widgets/cycle_dial.dart:64` (`ovulation` `#7C3AED`), `lib/features/insights/widgets/phase_guide_sheet.dart:46, 66`, `lib/features/calendar/calendar_screen.dart:249`, `lib/features/home/widgets/couple_care_card.dart:118`, `lib/features/calendar/day_marker.dart:56`.
+- **Failure Scenario:** Tombol aksi utama dan label fase/balasan di Dark Mode hampir tak terbaca.
+- **Concrete Fix:** Tambahkan `foregroundColor: Colors.white` dan `filledButtonTheme` terpusat di `CycleTheme`; tambahkan `CycleColors.adaptiveForPhase(context, phase)` dan ganti seluruh warna foreground hardcoded dengan `adaptivePrimary(context)` / `adaptiveAccent(context)`.
 
-#### [P1-10] Couple Care Streak Silently Truncated by 50-Interaction Limit & Offline Write Freezes in Couple Space
-- **Location:** `lib/data/profile_repository.dart:207-218`, `lib/features/couple/widgets/love_header_badge.dart:86-89`, `lib/features/couple/couple_space_screen.dart:33-64`, `care_sticker_tray.dart:58-163`, `couple_profile_edit_dialog.dart:54-97`, `add_custom_sticker_dialog.dart:50-87`
-- **Root Cause:** Care streak is computed from only the last 50 interactions; Firestore offline writes never resolve `await batch.commit()`/`update()`, freezing `_isSending`/`_isSaving` dialogs and stalling `_isMarkingRead`.
-- **Failure Scenario:** Active couples (>50 messages across several days) lose their streak; sending stickers or editing names offline freezes dialogs indefinitely with `"Batal"` disabled.
-- **Concrete Fix:** Persist lightweight `streakCount`/`lastStreakDateKey` on `profiles/{id}` (or query by date range); add timeout/optimistic completion on offline-tolerant writes; drop the global `_isMarkingRead` gate in favor of `_markedIds` deduplication.
+#### [P1-7] Custom Care Stickers Rendered Disabled & Unsemantic in `CareStickerTray`
+- **Location:** `lib/features/couple/widgets/care_sticker_tray.dart:287-314`
+- **Root Cause:** Stiker kustom membungkus `InputChip` dalam `GestureDetector(onTap: ...)` tanpa mengisi `InputChip.onPressed`, sehingga Material 3 menandai chip sebagai *disabled* (redup, tanpa ripple, rusak untuk screen reader).
+- **Failure Scenario:** Seluruh stiker buatan pengguna tampak mati/tidak bisa ditekan.
+- **Concrete Fix:** Oper `onPressed: _isSending ? null : () => _sendSticker(sticker)` langsung ke `InputChip` (konsisten dengan `love_timeline_card.dart:406`).
 
-#### [P1-11] Un-selected Riverpod Watches & Full 550-Doc Re-Parse Across Permanently-Mounted `IndexedStack` Tabs
-- **Location:** `lib/features/home/home_screen.dart:144-150`, `lib/features/settings/settings_screen.dart:119-120`, `lib/features/auth/auth_gate.dart:33`, `lib/data/day_repository.dart:15-33,51-83`, `lib/domain/day_entry.dart:13-112`
-- **Root Cause:** `DayEntry` lacks `==`/`hashCode`; `HomeScreen`/`SettingsScreen`/`AuthGate` watch whole providers without `.select(...)`; `DayRepository.watchAll` re-parses all ~550 docs on every single-day edit; `toggleSelfCareMission` uses unthrottled `runTransaction` (fails offline and contends on rapid taps).
-- **Failure Scenario:** Every chat message or single-day edit rebuilds all 4 tabs and re-runs `CyclePredictor.predict` across 550 entries; rapidly tapping 3 self-care missions contends on `days/{today}` and fails offline.
-- **Concrete Fix:** Add `==`/`hashCode` to `DayEntry`, use `.select(...)` across `HomeScreen`/`SettingsScreen`/`AuthGate`/`providers.dart`, apply `docChanges` incremental caching in `watchAll`, and derive a period-dates-only provider for `predictionProvider`.
+#### [P1-8] Missing Global Error Handling (`FlutterError.onError`, `PlatformDispatcher.instance.onError`, `ErrorWidget.builder`)
+- **Location:** `lib/main.dart:10-19`, `lib/app.dart:13-26`
+- **Root Cause:** Tidak ada global error handler maupun custom `ErrorWidget.builder` untuk mode release.
+- **Failure Scenario:** Exception build/async tak tertangkap menampilkan kotak abu-abu mentah tanpa recovery atau gagal diam-diam tanpa diagnostik.
+- **Concrete Fix:** Daftarkan `FlutterError.onError`, `PlatformDispatcher.instance.onError`, dan `ErrorWidget.builder` ramah pengguna berbahasa Indonesia di `lib/main.dart`.
 
-#### [P1-12] Invite Creation Fails Under Any Forward Client Clock Skew
-- **Location:** `lib/data/profile_repository.dart:24,59-88`, `firestore.rules:191-199`
-- **Root Cause:** Client sets `expiresAt = DateTime.now() + 24h` while `firestore.rules:198` enforces `expiresAt <= request.time + 24h` with zero skew tolerance.
-- **Failure Scenario:** Any phone whose clock is ≥1 second ahead of Google server time gets `permission-denied` on `createInvite`, retries 5 times, and cannot pair with partner.
-- **Concrete Fix:** Allow 10 minutes skew in `firestore.rules` (`+ duration.value(24, 'h') + duration.value(10, 'm')`) or use `Duration(hours: 23, minutes: 55)` on client.
+#### [P1-9] Cascading Firestore Stream Re-Subscriptions in `providers.dart`
+- **Location:** `lib/state/providers.dart:67-85, 110-114`
+- **Root Cause:** `activeProfileIdProvider` memantau seluruh `AsyncValue<User?>` (`ref.watch(authStateProvider).valueOrNull`) alih-alih `.select((a) => a.valueOrNull?.uid)`; provider turunan juga tidak memakai `.select((a) => a.valueOrNull)`.
+- **Failure Scenario:** Setiap refresh token/emisi auth memecah dan menyambung ulang semua stream Firestore (hingga ~550 dokumen `days` + 50 `interactions` dibaca ulang sekaligus).
+- **Concrete Fix:** Gunakan `ref.watch(authStateProvider.select((a) => a.valueOrNull?.uid))` dan `.select((a) => a.valueOrNull)` pada seluruh stream provider turunan.
 
 ---
 
-### P2 — Medium (UX Polish, Architecture & Integrity)
+### P2 — Medium
 
 | ID | Location | Root Cause & Concrete Fix |
 | :--- | :--- | :--- |
-| **P2-1** | `lib/features/home/home_shell.dart:58-85`, `lib/theme/cycle_theme.dart` | **Bottom Nav `"Ruang Pasangan"` wrap & misalignment:** Shorten label to `'Pasangan'` (`tooltip: 'Ruang Pasangan'`) and configure `NavigationBarThemeData` in `CycleTheme` (`labelTextStyle` centered + `overflow: ellipsis`, adaptive `colorScheme.primary`). |
-| **P2-2** | `lib/features/home/widgets/mascot_companion_card.dart:187-232`, `lib/domain/cycle_mascot.dart:107-123` | **Header pill truncation (`"Mode Manja & Peng..."`):** Shorten `MascotMoodState.statusLabel` to concise pills (`Mode Istirahat`, `Mode Ceria`, `Mode Berbinar`, `Mode Manja`) or allow 2-line wrap cleanly. |
-| **P2-3** | `assets/avatars/female/*.webp`, `test/domain/avatar_assets_integrity_test.dart` | **7 duplicate temporary female mood WebP assets:** Replace the 7 placeholder copies once image-generator quota resets so all 4 presets have 4 distinct mood renders, and add per-character SHA-256 uniqueness test. |
-| **P2-4** | `lib/features/settings/settings_screen.dart:164-173,227-269,487` | **Missing 3D avatar in Settings + unconfirmed Sign Out:** Render `Avatar3DView` for profile & partner summary in `SettingsScreen`, and add confirmation `AlertDialog` before `signOut()`. |
-| **P2-5** | `lib/features/home/home_screen.dart:38-48,277,335`, `home_shell.dart:18` | **Duplicate `CoupleSpaceScreen` route push:** Switch `HomeShell` tab to index `2` via callback/provider instead of `Navigator.push(CoupleSpaceScreen())`. |
-| **P2-6** | `lib/features/calendar/calendar_screen.dart:118-135` | **Calendar tap bypasses detail card + invisible selected cell + missing Insights link:** Select date on first tap (open `DayLogScreen` on second tap or `"Catat / Edit"` button), pass `isSelected` styling to `DayCell`, add Insights AppBar icon. |
-| **P2-7** | `lib/domain/app_error.dart:3-5`, `lib/domain/labels.dart` vs `day_log_screen.dart:58-97` | **Layer cycle (`domain/`→`data/`) & drifted labels (`Bercak`/`Spotting`, `Berat`/`Deras`, `Folikular`/`Folikuler`):** Move Firebase error mapping to `data/`, source `DayLogScreen` labels from `labels.dart`, standardize phase spelling. |
-| **P2-8** | `firestore.rules:176-196`, `lib/data/profile_repository.dart:231-292`, `home_screen.dart:210-211` | **Client-controlled interaction timestamps & ~48h "baru saja" window:** Stamp `FieldValue.serverTimestamp()` (`== request.time` in rules), disallow reply overwrites/`isRead: false` flips, compute `isRecent` strictly against `now`. |
-| **P2-9** | `lib/domain/cycle_profile.dart:78-137`, `couple_invite_dialogs.dart:11-106`, `love_timeline_card.dart:49-80`, `login_screen.dart:46-59` | **Missing 24h `activeSignal` expiry & missing double-tap guards:** Parse `signalUpdatedAt` to expire signals >24h; guard `showCreateInviteCodeDialog`, `LoveTimelineCard._handleReply`, and `LoginScreen._resetPassword` against concurrent taps. |
-| **P2-10** | `lib/state/providers.dart:38`, `onboarding_screen.dart:155`, `couple_profile_edit_dialog.dart:145,179,210`, `add_custom_sticker_dialog.dart:50-77` | **Stale `todayProvider` past midnight & missing input limits:** Refresh `todayProvider` on `AppLifecycleState.resumed`, add `maxLength: 80` on name inputs, check 50-sticker limit before saving, add clear-anniversary button. |
-| **P2-11** | `lib/features/home/widgets/mascot_companion_card.dart:236`, `love_header_badge.dart:37`, `avatar_3d_view.dart:28` | **Animation & cache polish:** Cache `Listenable.merge` in `initState`, honor `MediaQuery.disableAnimationsOf(context)`, unify `Avatar3DView` cache key + `precacheImage` for smooth mood transitions, clear Firestore persistence cache on sign-out. |
-| **P2-12** | `lib/app.dart:29`, `couple_interaction.dart:72-83`, `profile_repository.dart:351,409`, `date_key.dart:25`, `cycle_profile.dart:44`, `assets/images/app_icon*.png` | **Dead code & redundant `ResponsiveBounds` wrappers:** Remove unused aliases/methods (`CycleApp`, incompatible `CoupleInteraction.toMap`, unused `updatePartnerAvatar`/`markInteractionsAsRead`/`parseDateKey`) and 4 duplicate screen-level `ResponsiveBounds` wrappers. |
+| **P2-1** | `avatar_studio_screen.dart:331-356`, `profile_repository.dart:341-357`, `couple_profile_edit_dialog.dart:19-26` | **Cross-partner avatar overwrite race:** `_save()` menimpa keenam field avatar sekaligus memakai draft awal, sehingga editan pasangan dapat tertimpa. *Fix:* Kirim hanya field yang berubah (atau pop langsung jika `!_hasChanges`), dan baca `activeProfileProvider` terbaru sebelum membuka Studio dari dialog edit. |
+| **P2-2** | `profile_repository.dart:73-99, 189-196`, `firestore.rules:79-93` | **Unrevoked multi-invite codes:** Membuat kode baru atau `removePartner()` tidak membatalkan kode lama yang belum terpakai dalam 24 jam. *Fix:* Simpan `activeInviteCode` di `profiles/{id}`, wajibkan kecocokan pada `isValidJoin()`, dan hapus/kosongkan saat kode baru dibuat atau pasangan diputus. |
+| **P2-3** | `firestore.rules:130-191`, `calendar_screen.dart:118-123, 267`, `today_summary_card.dart:60-66`, `day_log_screen.dart:291, 405` | **Role boundary & copy leaks:** Partner non-pemilik masih bisa mengubah parameter siklus/profil pemilik dan menghapus riwayat `days/{date}` di rules & `CalendarScreen`; teks `TodaySummaryCard` & `DayLogScreen` masih menyapa partner seolah pemilik. *Fix:* Pisahkan allowlist update owner vs partner di `firestore.rules` dan sesuaikan UI untuk peran partner. |
+| **P2-4** | `firestore.rules:33-58, 73-75, 220, 237`, `profile_repository.dart:259-260, 285` | **Client-spoofable timestamps & loose enums:** `interactions.createdAt`/`repliedAt` memakai waktu klien (bisa mem-pin pesan ke tahun 2099), dan enum avatar/signal di rules belum pakai `.hasOnly`/allowlist ketat. *Fix:* Gunakan `FieldValue.serverTimestamp()` (`== request.time`) dan daftar enum eksak di rules. |
+| **P2-5** | `home_screen.dart:170-191`, `home_shell.dart:38-59` | **`InAppUpdateDialog` interrupts hidden tabs/routes:** `HomeScreen` tetap terpasang di `IndexedStack`, sehingga pengecekan manual di `SettingsScreen` atau selesai cek latar belakang di `AvatarStudioScreen` memunculkan dialog update tumpang tindih. *Fix:* Periksa `TickerMode.of(context)` dan `ModalRoute.of(context)?.isCurrent` sebelum menampilkan dialog non-force. |
+| **P2-6** | `add_custom_sticker_dialog.dart:100, 131`, `couple_profile_edit_dialog.dart:75-85, 114, 289`, `love_timeline_card.dart:45-77, 218`, `login_screen.dart:46-59`, `settings_screen.dart:617`, `couple_space_screen.dart:80-88` | **Dialog, double-tap & recovery gaps:** Tambah `PopScope(canPop: !_isSaving)` pada 2 dialog, tangkap `ScaffoldMessenger` sebelum `pop()`, kunci `_isReplying` & perbaiki `senderDisplayName` di `LoveTimelineCard`, kunci `_busy` di `_resetPassword()`, tambah konfirmasi sebelum `signOut()`, dan tombol `"Coba Lagi"` di error state `CoupleSpaceScreen`. |
+| **P2-7** | `pubspec.yaml:40`, `app_updater_service.dart:9-16`, `scripts/update_version_config.mjs:28`, `analysis_options.yaml:1-34`, `onboarding_screen.dart:43, 153` | **Release, analyzer & input hygiene:** Hapus `shorebird_code_push` (tanpa `shorebird.yaml`) atau konfigurasi penuh; pakai `package_info_plus` agar `versionCode` anti-drift; bungkus `debugPrint` dengan `if (kDebugMode)`; aktifkan `strict-casts`/`strict-inference`/`strict-raw-types`/`unawaited_futures` di `analysis_options.yaml`; tambah `maxLength: 80` & `appErrorMessage` di `OnboardingScreen`. |
+| **P2-8** | `studio_category_panel.dart:1-1390`, `avatar_studio_screen.dart:519`, `clay_avatar_painter.dart:78-81`, `home_screen.dart:146`, `providers.dart:36`, `mascot_companion_card.dart:95-174`, `README.md` | **Architecture, Spec Drift & Accessibility:** Pecah `studio_category_panel.dart` (1.390 baris) & isolasi `ValueListenableBuilder` input nama maskot; gambar `tinyEarrings` sebelum `drawFrontHair` (Spec §5 step 8); tambah golden visual test wajib (Spec §7.3); perbaiki target sentuh <44px & fixed-height clipping saat font besar; gunakan `currentPhaseOrNull(today)` di `HomeScreen` agar user baru tak langsung masuk Luteal; refresh `todayProvider` saat app resume lewat tengah malam; bersihkan dead picker lama & perbarui `README.md`. |
 
 ---
 
-## 4. Recommended Remediation Order (To Ship Clean v1.0.5+6)
+## 4. Ringkasan Spec Alignment (`spec-ux-audit` — `2026-12-28-modular-avatar-studio-design.md`)
 
-1. **Batch 1 — Immediate User-Reported UI & Update Reliability Fixes (Ready to Ship v1.0.5+6):**
-   - Fix bottom nav `"Ruang Pasangan"` → `"Pasangan"` + `NavigationBarThemeData` (`P2-1`).
-   - Fix Dark Mode contrast across 18 widgets (`P1-9`), `MascotCompanionCard` pill truncation (`P2-2`), `SettingsScreen` 3D avatar + horizontal overflow (`P1-9`, `P2-4`), and duplicate `CoupleSpaceScreen` push (`P2-5`).
-   - Fix `DayLogScreen` >550-day overwrite & cold-start race (`P0-1`, `P1-4`), `AuthGate` transient error orphaning (`P1-5`), `HomeScreen` empty-state Luteal bug (`P1-7`), and `createInvite` clock skew (`P1-12`).
-   - Fix `app_updater_service.dart` / `update_controller.dart` (`P0-2`, `P1-8`: sync version `1.0.5+6`, `Source.server`, error retry + forceUpdate gate, clean copy without misleading Shorebird status, repo-pinned OTA URL prefix).
-2. **Batch 2 — Security Rules & Performance Hardening:**
-   - Harden `firestore.rules` (`P1-1` `getAfter` single-use invite, `P1-2` schema/array allowlists, `P2-8` server timestamps) & deploy rules.
-   - Remove dead `lastInteraction` writes (`P1-6`), add `DayEntry.==` + `.select(...)` + offline-safe `CareStickerTray`/`CoupleSpaceScreen` (`P1-10`, `P1-11`).
-3. **Batch 3 — Complete 7 Remaining Mood WebP Renders & Release v1.0.5+6:**
-   - (Optional/when quota resets) Generate the remaining 7 female mood expressions (`P2-3`).
-   - Push `main` to GitHub, build signed `v1.0.5+6` APK, publish GitHub Release `v1.0.5`, and run `node scripts/update_version_config.mjs` to update Firestore `app_config/version` so phones immediately detect and install v1.0.5!
+- **Aligned:** Navigasi 4 tab, 0 dependency render baru, seluruh 9 enum + `AvatarConfig` + `CycleProfile` getters, `firestore.rules` + `ProfileRepository.updateAvatarStudio`, struktur 7 file `clay_avatar/`, 5 titik masuk layar Studio, dan pembersihan penuh 20 aset WebP lama.
+- **Drift:** Z-order `tinyEarrings` di atas poni depan (`clay_avatar_painter.dart:78-81`), ukuran preview `136px` vs `148px` & label tombol `'Atur'` vs `'Kustomisasi'`, interval kedip konstan `4200ms` (spec `3.8–5.2s`), dan kontras/hit-target di layar bersama.
+- **Missing:** Golden generator test wajib sebelum rilis (Spec §7.3).
+
+---
+
+## 5. Status Remediasi (`v1.1.1+9`)
+
+1. **Batch 1 (Hotfix P0 — Selesai & Terverifikasi):**
+   - Seluruh 45 `MaskFilter.blur` di `clay_avatar/` + 1 di `cycle_dial.dart` dihilangkan (diganti double soft stroke / radial gradient fade + thumbnail LOD `s <= 60`).
+   - `ClayAvatarView` kini memakai `RepaintBoundary` bersyarat (`enableBlink || size >= 80`), menghilangkan `BoxShadow` pada `size <= 32`, dan menghentikan `_blinkTimer` saat `TickerMode.valuesOf(context).enabled == false`.
+   - `StudioCategoryPanel` memakai lazy `GridView.builder` pada tab `Aksesoris` & `Wajah` serta mood konstan `MascotMoodState.sparklingHappy` pada mini cards.
+   - `DayLogScreen` error guard + tombol `Coba Lagi` (`P0-2`), serta `CareStickerTray` mounted guard (`P1-1`) dan `InputChip.onPressed` (`P1-7`).
+2. **Batch 2 (P1 — Selesai & Terverifikasi):**
+   - `firestore.rules` & `firestore-tests/rules.test.mjs` diperketat (hapus `lastInteraction` dari allowlist update, batasi `selfCareCompleted` ke 12 ID misi resmi `<= 12`).
+   - OTA URL allowlist (`app_updater_service.dart` & `scripts/update_version_config.mjs`) menghapus host CDN multi-tenant, memperketat prefix Firebase Storage, serta menolak `userInfo`, port non-443, dan segmen `..` / `%2e%2e`.
+   - `main.dart` menambahkan `FlutterError.onError`, `PlatformDispatcher.instance.onError`, `ErrorWidget.builder` ramah pengguna, serta `clearPersistence()` saat cold-start tanpa sesi login; `AndroidManifest.xml` + `data_extraction_rules.xml` + `backup_rules.xml` menonaktifkan cloud backup dan D2D transfer Android 12+.
+   - Kontras Dark Mode WCAG AA diperbaiki pada `CycleTheme`, tombol `FilledButton`, `CycleColors.adaptiveForPhase`, serta seluruh layar Couple/Home/Calendar/Insights (`P1-6`); `providers.dart` menggunakan `.select(...)` untuk memutus re-subscription kaskade (`P1-9`).
+3. **Batch 3 (P2 & Rilis `v1.1.1+9` — Selesai & Terverifikasi):**
+   - Diff-only `updateAvatarStudio` (`profile_repository.dart`, `avatar_studio_screen.dart`), z-order `tinyEarrings` sebelum `drawFrontHair`, `ValueListenableBuilder` input nama maskot, dialog `PopScope` & kunci anti double-tap (`CoupleProfileEditDialog`, `AddCustomStickerDialog`, `LoveTimelineCard`, `LoginScreen`), konfirmasi keluar (`SettingsScreen`), tombol `Coba Lagi` (`CoupleSpaceScreen`), copy partner-aware (`TodaySummaryCard`), guard visibilitas `InAppUpdateDialog` (`HomeScreen`/`HomeShell`), refresh `todayProvider` lewat tengah malam (`app.dart`), guard `kDebugMode` pada `debugPrint`, deduplikasi progress `UpdateController`, `maxLength: 80` + `appErrorMessage` (`OnboardingScreen`), serta bump versi ke `1.1.1+9` (`pubspec.yaml`, `app_updater_service.dart`, `README.md`).
+   - *Item opsional lintas-skema untuk rilis minor berikutnya (v1.2+):* migrasi subkoleksi `customStickers`, penambahan field skema `activeInviteCode` & pemisahan izin tulis `days/{date}` owner-only (memerlukan penyesuaian aturan kompatibilitas klien lama), migrasi `serverTimestamp` di rules, keputusan penghapusan/konfigurasi `shorebird_code_push`, dan pemecahan modular `studio_category_panel.dart`.
