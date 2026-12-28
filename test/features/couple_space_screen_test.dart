@@ -68,6 +68,13 @@ void main() {
 
     expect(find.byType(CareStickerTray), findsOneWidget);
     expect(find.byType(LoveTimelineCard), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(LoveTimelineCard),
+        matching: find.byType(Avatar3DView),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Puk-puk kepala'), findsOneWidget);
 
     // Tap quick reply button on the card

@@ -23,15 +23,24 @@ const periodColor = CycleColors.phaseMenstrual;
 const fertileColor = CycleColors.phaseOvulation;
 
 class DayCell extends StatelessWidget {
-  const DayCell({super.key, required this.day, required this.marker, this.isToday = false});
+  const DayCell({
+    super.key,
+    required this.day,
+    required this.marker,
+    this.isToday = false,
+    this.isSelected = false,
+  });
 
   final DateTime day;
   final DayMarker marker;
   final bool isToday;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = CycleColors.adaptivePrimary(context);
+    final adaptiveFertile = CycleColors.adaptiveAccent(context);
     Color? fill;
     Color? border;
     var textColor = theme.colorScheme.onSurface;
@@ -49,8 +58,8 @@ class DayCell extends StatelessWidget {
         border = periodColor;
         fill = periodColor.withValues(alpha: 0.08);
       case DayMarker.fertile:
-        fill = fertileColor.withValues(alpha: 0.16);
-        textColor = fertileColor;
+        fill = adaptiveFertile.withValues(alpha: 0.16);
+        textColor = adaptiveFertile;
       case DayMarker.logged:
       case DayMarker.none:
         break;
@@ -63,8 +72,11 @@ class DayCell extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: border != null
             ? Border.all(color: border, width: 1.8)
-            : isToday
-                ? Border.all(color: CycleColors.primary, width: 1.8)
+            : (isToday || isSelected)
+                ? Border.all(
+                    color: primary,
+                    width: isSelected ? 2.0 : 1.6,
+                  )
                 : null,
       ),
       child: Column(

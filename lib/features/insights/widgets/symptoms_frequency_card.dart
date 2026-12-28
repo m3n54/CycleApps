@@ -20,6 +20,8 @@ class SymptomsFrequencyCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final List<DayEntry> resolvedEntries =
         entries ?? ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
 
@@ -108,7 +110,7 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                 'Gejala Teratas',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -119,7 +121,7 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                     label: symptomLabels[entry.key] ?? entry.key.name,
                     count: entry.value,
                     maxCount: maxCount,
-                    barColor: CycleColors.primary,
+                    barColor: primary,
                   ),
                 ),
             ],
@@ -129,7 +131,7 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                 'Mood Teratas',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: CycleColors.accent,
+                  color: accent,
                 ),
               ),
               const SizedBox(height: 8),
@@ -140,7 +142,7 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                     label: moodLabels[entry.key] ?? entry.key.name,
                     count: entry.value,
                     maxCount: maxCount,
-                    barColor: CycleColors.accent,
+                    barColor: accent,
                   ),
                 ),
             ],
@@ -192,6 +194,7 @@ class _FrequencyBarRow extends StatelessWidget {
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: barColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),

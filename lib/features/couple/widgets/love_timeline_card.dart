@@ -7,6 +7,7 @@ import '../../../domain/couple_interaction.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
+import '../../common/widgets/avatar_3d_view.dart';
 
 class LoveTimelineCard extends ConsumerWidget {
   const LoveTimelineCard({
@@ -38,12 +39,6 @@ class LoveTimelineCard extends ConsumerWidget {
     } else {
       return '${localDt.day}/${localDt.month}/${localDt.year}';
     }
-  }
-
-  String _firstGrapheme(String text, String fallback) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return fallback;
-    return trimmed.characters.first.toUpperCase();
   }
 
   Future<void> _handleReply(
@@ -145,7 +140,15 @@ class LoveTimelineCard extends ConsumerWidget {
     final resolvedUid = currentUid ?? ref.watch(authStateProvider).valueOrNull?.uid;
     final now = ref.watch(clockProvider)();
     final isMe = interaction.senderUid == resolvedUid;
+    final isSenderOwner = interaction.senderUid == profile.ownerUid;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final senderAsset = isSenderOwner
+        ? profile.selectedMascot.profileAssetPath
+        : profile.partnerAvatar.assetPath;
+    final senderEmoji = isSenderOwner
+        ? profile.selectedMascot.emoji
+        : profile.partnerAvatar.emoji;
 
     final allReplyStickers = replyStickers ??
         [
@@ -179,19 +182,12 @@ class LoveTimelineCard extends ConsumerWidget {
           // Header: Sender info + Timestamp
           Row(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: isMe
-                    ? CycleColors.primary.withValues(alpha: 0.15)
-                    : CycleColors.secondary.withValues(alpha: 0.15),
-                child: Text(
-                  isMe ? 'K' : _firstGrapheme(interaction.senderName, 'P'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isMe ? CycleColors.primary : CycleColors.secondary,
-                  ),
-                ),
+              Avatar3DView(
+                assetPath: senderAsset,
+                fallbackEmoji: senderEmoji,
+                accentColor: isSenderOwner ? primary : CycleColors.secondary,
+                size: 36,
+                isCircular: true,
               ),
               const SizedBox(width: 8),
               Expanded(

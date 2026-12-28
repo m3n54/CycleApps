@@ -59,8 +59,9 @@ class CycleDial extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cycleDay = prediction.cycleDayNumber(today);
     final knownPhase = prediction.currentPhaseOrNull(today);
-    final phaseColor =
-        knownPhase != null ? colorForPhase(knownPhase) : CycleColors.primary;
+    final phaseColor = knownPhase != null
+        ? colorForPhase(knownPhase)
+        : CycleColors.adaptivePrimary(context);
     final phaseIcon =
         knownPhase != null ? iconForPhase(knownPhase) : Icons.spa_outlined;
     final phaseLabel =

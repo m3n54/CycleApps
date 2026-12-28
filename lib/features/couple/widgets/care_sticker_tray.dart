@@ -274,7 +274,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  foregroundColor: CycleColors.primary,
+                  foregroundColor: CycleColors.adaptivePrimary(context),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 16),
                 label: const Text(
@@ -371,14 +371,18 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
                 fontSize: 13,
                 color: Colors.grey.withValues(alpha: 0.7),
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.favorite_border_rounded,
                 size: 18,
-                color: CycleColors.primary,
+                color: CycleColors.adaptivePrimary(context),
               ),
               suffixIcon: IconButton(
                 key: const Key('sendQuickNoteBtn'),
-                icon: const Icon(Icons.send_rounded, size: 18, color: CycleColors.primary),
+                icon: Icon(
+                  Icons.send_rounded,
+                  size: 18,
+                  color: CycleColors.adaptivePrimary(context),
+                ),
                 tooltip: 'Kirim pesan manis',
                 onPressed: _isSending ? null : _sendStandaloneNote,
               ),
@@ -402,8 +406,8 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: CycleColors.primary,
+                borderSide: BorderSide(
+                  color: CycleColors.adaptivePrimary(context),
                 ),
               ),
             ),

@@ -40,8 +40,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final selectedDay = _selected ?? today;
     final selectedEntry = byDate[dateKey(selectedDay)];
 
-    Widget cell(DateTime day, {bool isToday = false}) =>
-        DayCell(day: day, marker: markerFor(day, byDate, prediction), isToday: isToday);
+    Widget cell(DateTime day, {bool isToday = false, bool isSelected = false}) =>
+        DayCell(
+          day: day,
+          marker: markerFor(day, byDate, prediction),
+          isToday: isToday,
+          isSelected: isSelected,
+        );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kalender Siklus')),
@@ -74,12 +79,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: CycleColors.primary.withValues(alpha: 0.12),
+                    color: CycleColors.adaptivePrimary(context).withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.auto_awesome_rounded,
-                    color: CycleColors.primary,
+                    color: CycleColors.adaptivePrimary(context),
                     size: 22,
                   ),
                 ),
@@ -128,8 +133,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 calendarBuilders: CalendarBuilders(
                   defaultBuilder: (context, day, _) => cell(day),
                   todayBuilder: (context, day, _) => cell(day, isToday: true),
-                  selectedBuilder: (context, day, _) =>
-                      cell(day, isToday: isSameDay(day, today)),
+                  selectedBuilder: (context, day, _) => cell(
+                    day,
+                    isToday: isSameDay(day, today),
+                    isSelected: true,
+                  ),
                 ),
               ),
             ),

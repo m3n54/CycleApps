@@ -282,7 +282,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                           assetPath: widget.character.assetPath(moodState),
                           fallbackEmoji: widget.character.emoji,
                           accentColor: accentColor,
-                          size: 96,
+                          size: 88,
                           isCircular: false,
                           badgeEmoji: moodState.badgeEmoji,
                           semanticsLabel:
@@ -316,7 +316,9 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Ketuk avatar untuk sapaan lainnya 💬',
+                            'Ketuk avatar untuk sapaan lain 💬',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10.5,
                               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),

@@ -265,10 +265,16 @@ test('app_config is publicly readable and not writable by clients', async () => 
   await assertFails(setDoc(doc(as('bob'), 'app_config/version'), { versionCode: 99 }));
 });
 
-test('members can update valid selectedMascot and partnerAvatar and invalid values fail', async () => {
+test('members can update valid selectedMascot and partnerAvatar even when historical signalUpdatedAt exists', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'profiles/p1'), {
+      activeSignal: 'needHug',
+      signalUpdatedAt: Timestamp.fromMillis(Date.now() - 3_600_000),
+    });
+  });
   const db = as('alice');
   await assertSucceeds(updateDoc(doc(db, 'profiles/p1'), {
-    selectedMascot: 'peachBob',
+    selectedMascot: 'lilacWave',
     partnerAvatar: 'mochaCurly',
   }));
   await assertFails(updateDoc(doc(db, 'profiles/p1'), {

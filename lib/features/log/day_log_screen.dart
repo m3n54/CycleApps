@@ -247,6 +247,8 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
         _isLoadingRemote || (!_isOutsideStreamWindow && !_hydrated && entriesAsync.isLoading);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final formattedDate = formatDayMonthYearIndonesian(widget.date);
 
     return Scaffold(
@@ -311,7 +313,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
               title: 'Suasana Hati',
               subtitle: 'Bisa pilih lebih dari satu',
               icon: Icons.mood_rounded,
-              accentColor: CycleColors.accent,
+              accentColor: accent,
               child: Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -321,7 +323,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       label: label,
                       icon: icon,
                       selected: _moods.contains(mood),
-                      activeColor: CycleColors.accent,
+                      activeColor: accent,
                       onTap: () => _toggleMood(mood),
                     ),
 
@@ -332,7 +334,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
               title: 'Gejala Tubuh',
               subtitle: 'Keluhan fisik yang dirasakan',
               icon: Icons.healing_rounded,
-              accentColor: CycleColors.primary,
+              accentColor: primary,
               child: Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -342,7 +344,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                       label: label,
                       icon: icon,
                       selected: _symptoms.contains(symptom),
-                      activeColor: CycleColors.primary,
+                      activeColor: primary,
                       onTap: () => _toggleSymptom(symptom),
                     ),
                 ],
@@ -398,7 +400,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
               title: 'Catatan Harian',
               subtitle: 'Jurnal pribadi Anda',
               icon: Icons.edit_note_rounded,
-              accentColor: CycleColors.primary,
+              accentColor: primary,
               child: TextField(
                 key: const Key('note'),
                 controller: _note,
@@ -424,8 +426,8 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(
-                      color: CycleColors.primary,
+                    borderSide: BorderSide(
+                      color: primary,
                       width: 1.5,
                     ),
                   ),

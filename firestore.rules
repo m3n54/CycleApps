@@ -39,11 +39,11 @@ service cloud.firestore {
           && (!('defaultCycleLength' in data) || (data.defaultCycleLength is int && data.defaultCycleLength >= 15 && data.defaultCycleLength <= 60))
           && (!('defaultPeriodLength' in data) || (data.defaultPeriodLength is int && data.defaultPeriodLength >= 1 && data.defaultPeriodLength <= 15))
           && (!('customStickers' in data) || (data.customStickers is list && data.customStickers.size() <= 50))
-          && (!('selectedMascot' in data) || (data.selectedMascot is string && data.selectedMascot in ['peachBob', 'lilacWave', 'sunnyBlonde', 'twinBraids', 'mochiKitten', 'fluffyBunny', 'babyDino', 'chibiGirl']))
-          && (!('partnerAvatar' in data) || (data.partnerAvatar is string && data.partnerAvatar in ['skyBangs', 'mochaCurly', 'glassesNeat', 'beanieChill']))
-          && (!('anniversaryDate' in data) || data.anniversaryDate == null || (data.anniversaryDate is string && data.anniversaryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && (!('selectedMascot' in data) || data.selectedMascot == null || (data.selectedMascot is string && data.selectedMascot in ['peachBob', 'lilacWave', 'sunnyBlonde', 'twinBraids', 'mochiKitten', 'fluffyBunny', 'babyDino', 'chibiGirl']))
+          && (!('partnerAvatar' in data) || data.partnerAvatar == null || (data.partnerAvatar is string && data.partnerAvatar in ['skyBangs', 'mochaCurly', 'glassesNeat', 'beanieChill']))
+          && (!('anniversaryDate' in data) || data.anniversaryDate == null || data.anniversaryDate is timestamp || (data.anniversaryDate is string && data.anniversaryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && (!('activeSignal' in data) || data.activeSignal == null || (data.activeSignal is string && data.activeSignal.size() <= 40))
-          && (!('signalUpdatedAt' in data) || data.signalUpdatedAt == null || data.signalUpdatedAt == request.time)
+          && (!('signalUpdatedAt' in data) || data.signalUpdatedAt == null || data.signalUpdatedAt is timestamp)
           && (!('signalReaction' in data) || data.signalReaction == null || (data.signalReaction is string && data.signalReaction.size() <= 40))
           && (!('lastInteraction' in data) || data.lastInteraction == null || (data.lastInteraction is map && data.lastInteraction.keys().size() <= 12));
       }
@@ -113,6 +113,9 @@ service cloud.firestore {
             'partnerAvatar',
             'anniversaryDate'
           ])
+          && (!('signalUpdatedAt' in request.resource.data.diff(resource.data).affectedKeys())
+              || request.resource.data.signalUpdatedAt == null
+              || request.resource.data.signalUpdatedAt == request.time)
           && validProfileFields(request.resource.data))
         || isValidJoin()
         || isOwnerRemovingPartner()

@@ -18,6 +18,8 @@ class CycleStatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final CyclePrediction resolvedPrediction =
         prediction ?? ref.watch(predictionProvider);
     final periods = resolvedPrediction.periods;
@@ -47,13 +49,13 @@ class CycleStatsCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.12),
+                  color: primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.insights_rounded,
                   size: 18,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -74,7 +76,7 @@ class CycleStatsCard extends ConsumerWidget {
                 child: _MetricTile(
                   label: 'Rata-rata Siklus',
                   value: '${resolvedPrediction.avgCycleLength} hari',
-                  accentColor: CycleColors.primary,
+                  accentColor: primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -90,7 +92,7 @@ class CycleStatsCard extends ConsumerWidget {
                 child: _MetricTile(
                   label: 'Total Siklus Tercatat',
                   value: '${periods.length} siklus',
-                  accentColor: CycleColors.accent,
+                  accentColor: accent,
                 ),
               ),
             ],
@@ -166,6 +168,7 @@ class _MetricTile extends StatelessWidget {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: accentColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 4),
@@ -223,6 +226,7 @@ class _PeriodHistoryRow extends StatelessWidget {
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: CycleColors.phaseMenstrual,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),

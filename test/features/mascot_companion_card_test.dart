@@ -77,6 +77,7 @@ void main() {
     );
 
     expect(find.byType(Avatar3DView), findsOneWidget);
+    expect(find.text('Ketuk avatar untuk sapaan lain 💬'), findsOneWidget);
     expect(find.textContaining('Chloe'), findsOneWidget);
     expect(find.textContaining('Mode Manja'), findsOneWidget);
 

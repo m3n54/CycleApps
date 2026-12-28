@@ -45,10 +45,12 @@ Future<void> showCreateInviteCodeDialog({
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
-                color: CycleColors.primary.withValues(alpha: 0.08),
+                color: CycleColors.adaptivePrimary(dialogCtx)
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: CycleColors.primary.withValues(alpha: 0.25),
+                  color: CycleColors.adaptivePrimary(dialogCtx)
+                      .withValues(alpha: 0.3),
                 ),
               ),
               child: SelectableText(
@@ -56,7 +58,8 @@ Future<void> showCreateInviteCodeDialog({
                 style: Theme.of(dialogCtx).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       letterSpacing: 3,
-                      color: CycleColors.primary,
+                      color: CycleColors.adaptivePrimary(dialogCtx),
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
               ),
             ),
@@ -195,6 +198,7 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
   Widget build(BuildContext context) {
     final hasExistingData =
         (ref.watch(dayEntriesProvider).valueOrNull ?? const []).isNotEmpty;
+    final primary = CycleColors.adaptivePrimary(context);
 
     return PopScope(
       canPop: !_isSubmitting,
@@ -205,12 +209,12 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: CycleColors.primary.withValues(alpha: 0.12),
+                color: primary.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.link_rounded,
-                color: CycleColors.primary,
+                color: primary,
                 size: 20,
               ),
             ),
@@ -257,11 +261,11 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
               textCapitalization: TextCapitalization.characters,
               textAlign: TextAlign.center,
               maxLength: 12,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 4,
-                color: CycleColors.primary,
+                color: primary,
               ),
               decoration: InputDecoration(
                 counterText: '',

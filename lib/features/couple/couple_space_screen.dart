@@ -98,6 +98,7 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
     CycleProfile profile,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
 
     return Center(
       child: SingleChildScrollView(
@@ -174,22 +175,22 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
                 ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
-                  side: const BorderSide(color: CycleColors.primary, width: 1.5),
+                  side: BorderSide(color: primary, width: 1.5),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                icon: const Icon(
+                icon: Icon(
                   Icons.link_rounded,
-                  color: CycleColors.primary,
+                  color: primary,
                   size: 20,
                 ),
-                label: const Text(
+                label: Text(
                   'Gabung dengan Kode',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: CycleColors.primary,
+                    color: primary,
                   ),
                 ),
               ),

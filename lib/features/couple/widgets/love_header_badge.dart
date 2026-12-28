@@ -229,9 +229,9 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
               const SizedBox(width: 4),
               IconButton(
                 key: const Key('editCoupleMetadataBtn'),
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Atur Nama Pasangan & Tanggal Jadian',
                 onPressed: () => _openCoupleMetadataDialog(context),
@@ -291,7 +291,14 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: streak > 0 ? const Color(0xFFEA580C) : Colors.grey[600],
+                    color: streak > 0
+                        ? (isDark
+                            ? const Color(0xFFFB923C)
+                            : const Color(0xFFEA580C))
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.65),
                   ),
                 ),
               ),

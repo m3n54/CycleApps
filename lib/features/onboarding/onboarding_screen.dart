@@ -65,6 +65,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ref.watch(authStateProvider); // menjaga stream login tetap aktif
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final cardColor = isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight;
     final borderColor = isDark ? CycleColors.borderDark : CycleColors.borderLight;
 
@@ -119,12 +121,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: CycleColors.primary.withValues(alpha: 0.12),
+                              color: primary.withValues(alpha: 0.14),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.calendar_today_rounded,
-                              color: CycleColors.primary,
+                              color: primary,
                               size: 20,
                             ),
                           ),
@@ -174,7 +176,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: CycleColors.primary, width: 2),
+                            borderSide: BorderSide(color: primary, width: 2),
                           ),
                         ),
                       ),
@@ -236,12 +238,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: CycleColors.accent.withValues(alpha: 0.12),
+                              color: accent.withValues(alpha: 0.14),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.favorite_outline_rounded,
-                              color: CycleColors.accent,
+                              color: accent,
                               size: 20,
                             ),
                           ),
@@ -292,7 +294,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: CycleColors.accent, width: 2),
+                            borderSide: BorderSide(color: accent, width: 2),
                           ),
                         ),
                       ),
@@ -301,8 +303,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         height: 44,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: CycleColors.accent, width: 1.5),
-                            foregroundColor: CycleColors.accent,
+                            side: BorderSide(color: accent, width: 1.5),
+                            foregroundColor: accent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),

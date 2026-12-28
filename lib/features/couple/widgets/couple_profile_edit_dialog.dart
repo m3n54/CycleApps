@@ -122,9 +122,12 @@ class _CoupleProfileEditDialogState
         children: [
           Text('💕', style: TextStyle(fontSize: 22)),
           SizedBox(width: 8),
-          Text(
-            'Profil Pasangan',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          Expanded(
+            child: Text(
+              'Profil Pasangan',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -247,7 +250,11 @@ class _CoupleProfileEditDialogState
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: 18, color: CycleColors.primary),
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 18,
+                      color: CycleColors.adaptivePrimary(context),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

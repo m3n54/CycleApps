@@ -47,6 +47,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(ClipOval), findsOneWidget);
     expect(find.text('💖'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

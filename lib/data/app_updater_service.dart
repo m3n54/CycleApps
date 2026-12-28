@@ -8,11 +8,11 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 /// Versi aplikasi saat ini (dapat di-override saat build via `--dart-define`).
 const String kAppVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.0.5',
+  defaultValue: '1.0.6',
 );
 const int kAppVersionCode = int.fromEnvironment(
   'APP_VERSION_CODE',
-  defaultValue: 6,
+  defaultValue: 7,
 );
 
 /// Host yang diizinkan untuk distribusi APK in-app OTA.
