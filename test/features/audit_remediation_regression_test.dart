@@ -11,7 +11,7 @@ import 'package:siklus/domain/cycle_predictor.dart';
 import 'package:siklus/domain/cycle_profile.dart';
 import 'package:siklus/domain/day_entry.dart';
 import 'package:siklus/features/auth/auth_gate.dart';
-import 'package:siklus/features/common/widgets/avatar_3d_view.dart';
+import 'package:siklus/features/common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'package:siklus/features/home/home_shell.dart';
 import 'package:siklus/features/log/day_log_screen.dart';
 import 'package:siklus/features/onboarding/onboarding_screen.dart';
@@ -223,7 +223,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.byType(Avatar3DView), findsAtLeastNWidgets(3));
+    expect(find.byType(ClayAvatarView), findsAtLeastNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 }

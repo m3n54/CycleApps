@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../domain/avatar_config.dart';
 import '../domain/couple_care.dart';
 import '../domain/couple_interaction.dart';
 import '../domain/cycle_mascot.dart';
@@ -24,6 +25,16 @@ class ProfileRepository {
 
   static const inviteValidity = Duration(hours: 24);
   static const _maxBatchOps = 450;
+  static const maxMascotCustomNameLength = 24;
+
+  static String _sanitizeMascotName(String raw) {
+    final trimmed = raw.trim();
+    final runes = trimmed.runes;
+    if (runes.length <= maxMascotCustomNameLength) {
+      return trimmed;
+    }
+    return String.fromCharCodes(runes.take(maxMascotCustomNameLength)).trimRight();
+  }
 
   DocumentReference<Map<String, dynamic>> _user(String uid) =>
       _db.collection('users').doc(uid);
@@ -326,6 +337,24 @@ class ProfileRepository {
       _profile(profileId).update({
         'partnerAvatar': avatar.name,
       });
+
+  Future<void> updateAvatarStudio({
+    required String profileId,
+    required AvatarConfig femaleAvatar,
+    required AvatarConfig maleAvatar,
+    required String mascotCustomName,
+    required MascotVoiceStyle mascotVoiceStyle,
+  }) {
+    final sanitizedName = _sanitizeMascotName(mascotCustomName);
+    return _profile(profileId).update({
+      'femaleAvatarConfig': femaleAvatar.toMap(),
+      'maleAvatarConfig': maleAvatar.toMap(),
+      'mascotCustomName': sanitizedName,
+      'mascotVoiceStyle': mascotVoiceStyle.name,
+      'selectedMascot': MascotCharacter.fromStorageKey(femaleAvatar.basePreset).name,
+      'partnerAvatar': PartnerAvatar.fromStorageKey(maleAvatar.basePreset).name,
+    });
+  }
 
   Future<void> updateCoupleMetadata({
     required String profileId,

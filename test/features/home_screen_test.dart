@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:siklus/domain/cycle_mascot.dart';
+import 'package:siklus/features/avatar_studio/avatar_studio_screen.dart';
+import 'package:siklus/features/common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'package:siklus/features/home/home_screen.dart';
 import 'package:siklus/features/home/widgets/cycle_dial.dart';
 import 'package:siklus/features/home/widgets/mascot_companion_card.dart';
@@ -116,21 +119,28 @@ void main() {
     expect(find.byType(DayLogScreen), findsOneWidget);
   });
 
-  testWidgets('changing mascot on HomeScreen updates profile in Firestore', (tester) async {
+  testWidgets(
+      'tapping customize on HomeScreen opens AvatarStudioScreen and renders custom mascot name and voice style',
+      (tester) async {
+    await db.doc('profiles/p1').update({
+      'mascotCustomName': 'Boba Imut',
+      'mascotVoiceStyle': MascotVoiceStyle.calmWarm.name,
+    });
+
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
     expect(find.byType(MascotCompanionCard), findsOneWidget);
-    expect(find.textContaining('Mika'), findsOneWidget);
+    expect(find.byType(ClayAvatarView), findsOneWidget);
+    expect(find.textContaining('Boba Imut • Mode Manja'), findsOneWidget);
+    expect(
+      find.textContaining('Boba Imut di sini untuk menemanimu tanpa syarat'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('changeMascotButton')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('mascot_option_sunnyBlonde')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('mascot_option_sunnyBlonde')));
-    await tester.pumpAndSettle();
-
-    final profileSnap = await db.doc('profiles/p1').get();
-    expect(profileSnap.data()?['selectedMascot'], 'sunnyBlonde');
+    expect(find.byType(AvatarStudioScreen), findsOneWidget);
   });
 }

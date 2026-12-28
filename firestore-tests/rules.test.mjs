@@ -284,3 +284,95 @@ test('members can update valid selectedMascot and partnerAvatar even when histor
     partnerAvatar: 'x'.repeat(41),
   }));
 });
+
+test('members can save valid avatar studio config even with historical signalUpdatedAt and invalid studio writes are rejected', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'profiles/p1'), {
+      activeSignal: 'needHug',
+      signalUpdatedAt: Timestamp.fromMillis(Date.now() - 3_600_000),
+    });
+  });
+
+  const validFemaleConfig = {
+    basePreset: 'lilacWave',
+    skinTone: 'porcelain',
+    hairStyle: 'highPonytail',
+    hairColor: 'lilacPastel',
+    outfitStyle: 'cardigan',
+    outfitColor: 'berryPink',
+    faceDetail: 'cuteFreckles',
+    accessory: 'hairRibbon',
+    backdrop: 'blushPink',
+  };
+  const validMaleConfig = {
+    basePreset: 'mochaCurly',
+    skinTone: 'honey',
+    hairStyle: 'fluffyCurly',
+    hairColor: 'chestnut',
+    outfitStyle: 'cozyHoodie',
+    outfitColor: 'berryPink',
+    faceDetail: 'lightStubble',
+    accessory: 'squareGlasses',
+    backdrop: 'blushPink',
+  };
+
+  const aliceDb = as('alice');
+
+  // Positive: member saves complete avatar studio payload alongside legacy fields
+  await assertSucceeds(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    femaleAvatarConfig: validFemaleConfig,
+    maleAvatarConfig: validMaleConfig,
+    mascotCustomName: 'Mochi Sayang',
+    mascotVoiceStyle: 'cheerfulBright',
+    selectedMascot: 'lilacWave',
+    partnerAvatar: 'mochaCurly',
+  }));
+
+  // Positive: clearing optional fields to null / empty string succeeds
+  await assertSucceeds(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    femaleAvatarConfig: null,
+    maleAvatarConfig: null,
+    mascotCustomName: '',
+    mascotVoiceStyle: 'calmWarm',
+  }));
+
+  // Negative: mascotCustomName exceeding 24 characters is rejected
+  await assertFails(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    mascotCustomName: 'x'.repeat(25),
+  }));
+
+  // Negative: unknown key inside femaleAvatarConfig is rejected
+  await assertFails(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    femaleAvatarConfig: {
+      ...validFemaleConfig,
+      hackedKey: 'oops',
+    },
+  }));
+
+  // Negative: avatar config field exceeding 32 chars or wrong type is rejected
+  await assertFails(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    femaleAvatarConfig: {
+      ...validFemaleConfig,
+      hairStyle: 'x'.repeat(33),
+    },
+  }));
+  await assertFails(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    maleAvatarConfig: {
+      ...validMaleConfig,
+      skinTone: 42,
+    },
+  }));
+
+  // Negative: invalid mascotVoiceStyle enum value is rejected
+  await assertFails(updateDoc(doc(aliceDb, 'profiles/p1'), {
+    mascotVoiceStyle: 'sarcasticRobot',
+  }));
+
+  // Negative: non-member cannot write avatar studio fields
+  await assertFails(updateDoc(doc(as('bob'), 'profiles/p1'), {
+    femaleAvatarConfig: validFemaleConfig,
+    maleAvatarConfig: validMaleConfig,
+    mascotCustomName: 'Intruder',
+    mascotVoiceStyle: 'sweetRomantic',
+  }));
+});

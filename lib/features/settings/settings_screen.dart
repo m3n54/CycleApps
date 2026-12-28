@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/app_error.dart';
+import '../../domain/avatar_config.dart';
 import '../../domain/cycle_profile.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
+import '../avatar_studio/avatar_studio_screen.dart';
 import '../calendar/prediction_summary.dart';
-import '../common/widgets/avatar_3d_view.dart';
+import '../common/widgets/clay_avatar/clay_avatar_view.dart';
 import '../common/widgets/responsive_bounds.dart';
 import '../couple/widgets/couple_invite_dialogs.dart';
 import '../couple/widgets/couple_profile_edit_dialog.dart';
@@ -170,16 +172,12 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     _SettingsTile(
                       leading: profile != null
-                          ? Avatar3DView(
-                              assetPath: isOwner
-                                  ? profile.selectedMascot.profileAssetPath
-                                  : profile.partnerAvatar.assetPath,
-                              fallbackEmoji: isOwner
-                                  ? profile.selectedMascot.emoji
-                                  : profile.partnerAvatar.emoji,
-                              accentColor: primary,
+                          ? ClayAvatarView(
+                              config: isOwner
+                                  ? profile.resolvedFemaleAvatar
+                                  : profile.resolvedMaleAvatar,
                               size: 46,
-                              isCircular: true,
+                              enableBlink: false,
                               semanticsLabel: 'Avatar Profil',
                             )
                           : CircleAvatar(
@@ -243,12 +241,12 @@ class SettingsScreen extends ConsumerWidget {
                               Expanded(
                                 child: Column(
                                   children: [
-                                    Avatar3DView(
-                                      assetPath: profile.selectedMascot.profileAssetPath,
-                                      fallbackEmoji: profile.selectedMascot.emoji,
-                                      accentColor: primary,
+                                    ClayAvatarView(
+                                      config: profile.resolvedFemaleAvatar,
                                       size: 38,
-                                      isCircular: true,
+                                      enableBlink: false,
+                                      semanticsLabel:
+                                          'Avatar ${profile.name.isNotEmpty ? profile.name : 'Cewek'}',
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
@@ -283,12 +281,12 @@ class SettingsScreen extends ConsumerWidget {
                               Expanded(
                                 child: Column(
                                   children: [
-                                    Avatar3DView(
-                                      assetPath: profile.partnerAvatar.assetPath,
-                                      fallbackEmoji: profile.partnerAvatar.emoji,
-                                      accentColor: CycleColors.secondary,
+                                    ClayAvatarView(
+                                      config: profile.resolvedMaleAvatar,
                                       size: 38,
-                                      isCircular: true,
+                                      enableBlink: false,
+                                      semanticsLabel:
+                                          'Avatar ${profile.partnerName.isNotEmpty ? profile.partnerName : 'Cowok'}',
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
@@ -321,6 +319,56 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                    ],
+                    if (profile != null) ...[
+                      const Divider(height: 1),
+                      _SettingsTile(
+                        key: const Key('openAvatarStudioSettingsBtn'),
+                        leading: SizedBox(
+                          width: 48,
+                          height: 30,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: 0,
+                                top: 0,
+                                child: ClayAvatarView(
+                                  config: profile.resolvedFemaleAvatar,
+                                  size: 30,
+                                  enableBlink: false,
+                                  semanticsLabel: 'Pratinjau Avatar Cewek',
+                                ),
+                              ),
+                              Positioned(
+                                left: 18,
+                                top: 0,
+                                child: ClayAvatarView(
+                                  config: profile.resolvedMaleAvatar,
+                                  size: 30,
+                                  enableBlink: false,
+                                  semanticsLabel: 'Pratinjau Avatar Cowok',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        title: const Text(
+                          'Studio Avatar Pasangan',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Atur rambut, pakaian, aksesoris & gaya sapaan',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => AvatarStudioScreen.open(
+                          context,
+                          profile: profile,
+                          initialGender: isOwner
+                              ? AvatarGender.female
+                              : AvatarGender.male,
                         ),
                       ),
                     ],
@@ -571,6 +619,7 @@ class SettingsScreen extends ConsumerWidget {
 
 class _SettingsTile extends StatelessWidget {
   const _SettingsTile({
+    super.key,
     required this.leading,
     required this.title,
     this.subtitle,

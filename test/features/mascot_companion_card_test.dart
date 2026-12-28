@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:siklus/domain/avatar_config.dart';
 import 'package:siklus/domain/cycle_mascot.dart';
 import 'package:siklus/domain/cycle_phase.dart';
 import 'package:siklus/domain/day_entry.dart';
-import 'package:siklus/features/common/widgets/avatar_3d_view.dart';
+import 'package:siklus/features/common/widgets/clay_avatar/clay_avatar_view.dart';
 import 'package:siklus/features/home/widgets/mascot_companion_card.dart';
 import 'package:siklus/theme/cycle_theme.dart';
 
 void main() {
-  testWidgets('MascotCompanionCard renders 3D avatar, cycles bubble quote on tap, and opens 2x2 visual picker', (tester) async {
-    MascotCharacter? selected;
+  testWidgets(
+      'MascotCompanionCard renders ClayAvatarView, cycles bubble quote on tap, and triggers onCustomize',
+      (tester) async {
+    var customizeTapped = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -17,19 +20,19 @@ void main() {
         home: Scaffold(
           body: MascotCompanionCard(
             character: MascotCharacter.peachBob,
+            avatarConfig: AvatarConfig.fromFemalePreset(MascotCharacter.peachBob),
             phase: CyclePhase.menstrual,
             todayEntry: null,
             isPartner: false,
             partnerName: 'Nata',
-            onSelectMascot: (next) => selected = next,
+            onCustomize: () => customizeTapped = true,
           ),
         ),
       ),
     );
 
-    expect(find.byType(Avatar3DView), findsOneWidget);
-    expect(find.textContaining('Mika'), findsOneWidget);
-    expect(find.textContaining('Mode Istirahat'), findsOneWidget);
+    expect(find.byType(ClayAvatarView), findsOneWidget);
+    expect(find.textContaining('Mika • Mode Istirahat'), findsOneWidget);
 
     final quotes = CycleMascotAdvisor.bubbleMessages(
       character: MascotCharacter.peachBob,
@@ -46,15 +49,47 @@ void main() {
     await tester.tap(find.byKey(const Key('changeMascotButton')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('mascot_option_lilacWave')), findsOneWidget);
-    expect(find.text('Luna'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('mascot_option_lilacWave')));
-    await tester.pumpAndSettle();
-
-    expect(selected, MascotCharacter.lilacWave);
+    expect(customizeTapped, isTrue);
   });
 
-  testWidgets('MascotCompanionCard renders in dark theme and supports partner mode', (tester) async {
+  testWidgets(
+      'MascotCompanionCard displays custom mascot name and voiceStyle quotes',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CycleTheme.lightTheme,
+        home: Scaffold(
+          body: MascotCompanionCard(
+            character: MascotCharacter.lilacWave,
+            avatarConfig: AvatarConfig.fromFemalePreset(MascotCharacter.lilacWave),
+            customMascotName: 'Mochi Cantik',
+            voiceStyle: MascotVoiceStyle.cheerfulBright,
+            phase: CyclePhase.follicular,
+            todayEntry: null,
+            isPartner: false,
+            partnerName: 'Nata',
+            onCustomize: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(ClayAvatarView), findsOneWidget);
+    expect(find.textContaining('Mochi Cantik • Mode Ceria'), findsOneWidget);
+
+    final quotes = CycleMascotAdvisor.bubbleMessages(
+      character: MascotCharacter.lilacWave,
+      state: MascotMoodState.sparklingHappy,
+      isPartner: false,
+      partnerName: 'Nata',
+      customMascotName: 'Mochi Cantik',
+      voiceStyle: MascotVoiceStyle.cheerfulBright,
+    );
+    expect(find.text(quotes[0]), findsOneWidget);
+  });
+
+  testWidgets('MascotCompanionCard renders in dark theme and supports partner mode',
+      (tester) async {
     MascotCharacter? selected;
 
     await tester.pumpWidget(
@@ -63,6 +98,7 @@ void main() {
         home: Scaffold(
           body: MascotCompanionCard(
             character: MascotCharacter.sunnyBlonde,
+            voiceStyle: MascotVoiceStyle.calmWarm,
             phase: CyclePhase.luteal,
             todayEntry: const DayEntry(
               date: '2026-10-29',
@@ -76,16 +112,16 @@ void main() {
       ),
     );
 
-    expect(find.byType(Avatar3DView), findsOneWidget);
+    expect(find.byType(ClayAvatarView), findsOneWidget);
     expect(find.text('Ketuk avatar untuk sapaan lain 💬'), findsOneWidget);
-    expect(find.textContaining('Chloe'), findsOneWidget);
-    expect(find.textContaining('Mode Manja'), findsOneWidget);
+    expect(find.textContaining('Chloe • Mode Manja'), findsOneWidget);
 
     final quotes = CycleMascotAdvisor.bubbleMessages(
       character: MascotCharacter.sunnyBlonde,
       state: MascotMoodState.cravingPouty,
       isPartner: true,
       partnerName: 'Siti',
+      voiceStyle: MascotVoiceStyle.calmWarm,
     );
     expect(find.text(quotes[0]), findsOneWidget);
 
@@ -99,10 +135,15 @@ void main() {
     expect(selected, MascotCharacter.twinBraids);
   });
 
-  testWidgets('MascotCompanionCard renders without overflow on 320px mobile viewport', (tester) async {
+  testWidgets(
+      'MascotCompanionCard renders without overflow on 320px mobile viewport with 24-char custom name',
+      (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
 
     await tester.pumpWidget(
       MaterialApp(
@@ -112,11 +153,12 @@ void main() {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: MascotCompanionCard(
               character: MascotCharacter.peachBob,
+              customMascotName: 'NamaMaskotPanjangDuaEmpat',
               phase: CyclePhase.menstrual,
               todayEntry: null,
               isPartner: false,
               partnerName: 'Nata',
-              onSelectMascot: (_) {},
+              onCustomize: () {},
             ),
           ),
         ),
@@ -125,5 +167,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(MascotCompanionCard), findsOneWidget);
+    expect(find.byType(ClayAvatarView), findsOneWidget);
   });
 }

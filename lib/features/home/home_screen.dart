@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/avatar_config.dart';
 import '../../domain/couple_care.dart';
 import '../../domain/couple_interaction.dart';
 import '../../domain/cycle_mascot.dart';
@@ -13,6 +14,7 @@ import '../../domain/personal_care_advisor.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
+import '../avatar_studio/avatar_studio_screen.dart';
 import '../common/widgets/responsive_bounds.dart';
 import '../couple/couple_space_screen.dart';
 import '../log/day_log_screen.dart';
@@ -120,25 +122,6 @@ class HomeScreen extends ConsumerWidget {
           .catchError((Object e) {
         debugPrint('Gagal mengirim balasan pasangan: $e');
         _showMutationError(messenger, 'Gagal mengirim balasan pasangan. Coba lagi.');
-      }),
-    );
-  }
-
-  void _updateMascot({
-    required BuildContext context,
-    required WidgetRef ref,
-    required String? profileId,
-    required MascotCharacter mascot,
-  }) {
-    if (profileId == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    unawaited(
-      ref
-          .read(profileRepositoryProvider)
-          .updateMascot(profileId: profileId, mascot: mascot)
-          .catchError((Object e) {
-        debugPrint('Gagal mengubah maskot: $e');
-        _showMutationError(messenger, 'Gagal mengubah maskot. Coba lagi.');
       }),
     );
   }
@@ -323,16 +306,21 @@ class HomeScreen extends ConsumerWidget {
                 // Mascot Companion Card
                 MascotCompanionCard(
                   character: profile?.selectedMascot ?? MascotCharacter.peachBob,
+                  avatarConfig: profile?.resolvedFemaleAvatar,
+                  customMascotName: profile?.mascotCustomName,
+                  voiceStyle:
+                      profile?.mascotVoiceStyle ?? MascotVoiceStyle.sweetRomantic,
                   phase: phase,
                   todayEntry: todayEntry,
                   isPartner: isPartner,
                   partnerName: profileName,
-                  onSelectMascot: (mascot) => _updateMascot(
-                    context: context,
-                    ref: ref,
-                    profileId: profileId ?? profile?.id,
-                    mascot: mascot,
-                  ),
+                  onCustomize: profile != null
+                      ? () => AvatarStudioScreen.open(
+                            context,
+                            profile: profile,
+                            initialGender: AvatarGender.female,
+                          )
+                      : null,
                 ),
                 const SizedBox(height: 16),
 

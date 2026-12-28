@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:siklus/domain/avatar_config.dart';
 import 'package:siklus/domain/cycle_mascot.dart';
 import 'package:siklus/domain/cycle_profile.dart';
 
@@ -78,6 +79,107 @@ void main() {
       expect(updated.anniversaryDate, DateTime(2023, 1, 1));
       expect(updated == base, isFalse);
       expect(updated == updated.copyWith(), isTrue);
+    });
+
+    test('legacy profile without avatar configs resolves via presets and default name/voice', () {
+      final legacy = CycleProfile.fromMap('legacy-1', {
+        'ownerUid': 'u1',
+        'memberUids': ['u1', 'u2'],
+        'name': 'Nata',
+        'selectedMascot': 'lilacWave',
+        'partnerAvatar': 'glassesNeat',
+      });
+
+      expect(legacy.femaleAvatarConfig, isNull);
+      expect(legacy.maleAvatarConfig, isNull);
+      expect(legacy.mascotCustomName, '');
+      expect(legacy.mascotVoiceStyle, MascotVoiceStyle.sweetRomantic);
+      expect(
+        legacy.resolvedFemaleAvatar,
+        AvatarConfig.fromFemalePreset(MascotCharacter.lilacWave),
+      );
+      expect(
+        legacy.resolvedMaleAvatar,
+        AvatarConfig.fromMalePreset(PartnerAvatar.glassesNeat),
+      );
+      expect(legacy.resolvedMascotName, 'Luna');
+    });
+
+    test('fromMap parses custom avatar configs, mascotCustomName, and mascotVoiceStyle defensively', () {
+      final customFemale = AvatarConfig.fromFemalePreset(MascotCharacter.peachBob)
+          .copyWith(
+        hairColor: AvatarHairColor.midnightBlue,
+        accessory: AvatarAccessory.roundGlasses,
+      );
+      final customMale = AvatarConfig.fromMalePreset(PartnerAvatar.skyBangs)
+          .copyWith(
+        outfitColor: AvatarOutfitColor.sageMint,
+        faceDetail: AvatarFaceDetail.lightStubble,
+      );
+
+      final profile = CycleProfile.fromMap('custom-1', {
+        'ownerUid': 'u1',
+        'memberUids': ['u1', 'u2'],
+        'name': 'Nata',
+        'selectedMascot': 'peachBob',
+        'partnerAvatar': 'skyBangs',
+        'femaleAvatarConfig': {
+          ...customFemale.toMap(),
+          'faceDetail': 'lightStubble', // invalid for female -> fallback
+        },
+        'maleAvatarConfig': customMale.toMap(),
+        'mascotCustomName': '  Mochi  ',
+        'mascotVoiceStyle': 'cheerfulBright',
+      });
+
+      expect(profile.femaleAvatarConfig, customFemale);
+      expect(profile.resolvedFemaleAvatar, customFemale);
+      expect(profile.maleAvatarConfig, customMale);
+      expect(profile.resolvedMaleAvatar, customMale);
+      expect(profile.mascotCustomName, 'Mochi');
+      expect(profile.resolvedMascotName, 'Mochi');
+      expect(profile.mascotVoiceStyle, MascotVoiceStyle.cheerfulBright);
+
+      // Invalid voiceStyle falls back to sweetRomantic; blank custom name falls back to character displayName
+      final fallback = CycleProfile.fromMap('custom-2', {
+        'ownerUid': 'u1',
+        'selectedMascot': 'twinBraids',
+        'mascotCustomName': '   ',
+        'mascotVoiceStyle': 'unknownStyle',
+      });
+      expect(fallback.mascotVoiceStyle, MascotVoiceStyle.sweetRomantic);
+      expect(fallback.resolvedMascotName, 'Sora');
+    });
+
+    test('copyWith, equality, and hashCode include modular avatar fields', () {
+      const base = CycleProfile(
+        id: 'p4',
+        ownerUid: 'u4',
+        memberUids: ['u4'],
+        name: 'Profile',
+      );
+      final female = AvatarConfig.fromFemalePreset(MascotCharacter.sunnyBlonde);
+      final male = AvatarConfig.fromMalePreset(PartnerAvatar.beanieChill);
+
+      final withFemale = base.copyWith(femaleAvatarConfig: female);
+      final withMale = base.copyWith(maleAvatarConfig: male);
+      final withName = base.copyWith(mascotCustomName: 'Boba');
+      final withVoice = base.copyWith(mascotVoiceStyle: MascotVoiceStyle.calmWarm);
+
+      expect(withFemale, isNot(equals(base)));
+      expect(withFemale.hashCode, isNot(equals(base.hashCode)));
+      expect(withMale, isNot(equals(base)));
+      expect(withName, isNot(equals(base)));
+      expect(withVoice, isNot(equals(base)));
+
+      final full = base.copyWith(
+        femaleAvatarConfig: female,
+        maleAvatarConfig: male,
+        mascotCustomName: 'Boba',
+        mascotVoiceStyle: MascotVoiceStyle.calmWarm,
+      );
+      expect(full, equals(full.copyWith()));
+      expect(full.hashCode, equals(full.copyWith().hashCode));
     });
   });
 }
