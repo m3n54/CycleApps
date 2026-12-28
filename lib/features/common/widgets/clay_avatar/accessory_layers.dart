@@ -80,13 +80,30 @@ void _drawRoundGlasses(Canvas canvas, double w, double h, double s) {
       colors: [Color(0xFFC99B78), Color(0xFF7B533E), Color(0xFF4A3124)],
     ).createShader(frameRect);
 
-  canvas.drawArc(
-    Rect.fromCenter(center: Offset(w * 0.50, h * 0.458), width: w * 0.042, height: h * 0.032),
-    math.pi + 0.35,
-    math.pi - 0.70,
-    false,
-    framePaint,
-  );
+  final leftInnerX = leftCenter.dx + radius;
+  final rightInnerX = rightCenter.dx - radius;
+  if (rightInnerX > leftInnerX) {
+    final bridgePath = Path()
+      ..moveTo(leftInnerX, h * 0.458)
+      ..quadraticBezierTo(
+        (leftInnerX + rightInnerX) * 0.5,
+        h * 0.440,
+        rightInnerX,
+        h * 0.458,
+      );
+    canvas.drawPath(
+      bridgePath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.0135
+        ..strokeCap = StrokeCap.butt
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFC99B78), Color(0xFF7B533E), Color(0xFF4A3124)],
+        ).createShader(frameRect),
+    );
+  }
   canvas.drawCircle(leftCenter, radius, framePaint);
   canvas.drawCircle(rightCenter, radius, framePaint);
 }

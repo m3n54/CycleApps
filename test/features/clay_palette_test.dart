@@ -284,5 +284,104 @@ void main() {
       expect(_bytesEqual(noAcc, glasses), isFalse);
       expect(_bytesEqual(glasses, beanie), isFalse);
     });
+
+    test('renders twinBraids ties, cuteBun tie, and highPonytail scrunchie visibly over hair/outfit', () async {
+      const dim = 200;
+
+      // Helper for full composition matching Task 5 draw order.
+      Future<Uint8List> compose(AvatarConfig cfg) => _renderBytes(
+            (canvas, size) {
+              final skin = ClayPalette.skin(cfg.skinTone);
+              final hair = ClayPalette.hair(cfg.hairColor);
+              final outfit = ClayPalette.outfit(cfg.outfitColor);
+              drawBackHair(canvas, size, cfg, hair);
+              drawOutfit(canvas, size, cfg, outfit, skin);
+              canvas.drawOval(
+                Rect.fromCenter(
+                  center: Offset(size.width * 0.50, size.height * 0.45),
+                  width: size.width * 0.48,
+                  height: size.height * 0.51,
+                ),
+                Paint()..color = skin.base,
+              );
+              drawFaceDetail(canvas, size, cfg, skin);
+              drawExpression(
+                canvas,
+                size,
+                gender: cfg.gender,
+                mood: MascotMoodState.sparklingHappy,
+                blinkProgress: 0.0,
+              );
+              drawFrontHair(canvas, size, cfg, hair);
+              drawAccessory(canvas, size, cfg, hair);
+            },
+            dimension: dim,
+          );
+
+      // 1. twinBraids pink hair ties sit visibly over a blue sweater.
+      final braidsBytes = await compose(
+        _config(
+          hairStyle: AvatarHairStyle.twinBraids,
+          hairColor: AvatarHairColor.espresso,
+          outfitColor: AvatarOutfitColor.skyBlue,
+        ),
+      );
+      final leftTieIdx = ((0.884 * dim).round() * dim + (0.265 * dim).round()) * 4;
+      final rightTieIdx = ((0.884 * dim).round() * dim + (0.735 * dim).round()) * 4;
+      expect(braidsBytes[leftTieIdx + 3], 255);
+      expect(braidsBytes[leftTieIdx], greaterThan(braidsBytes[leftTieIdx + 2]));
+      expect(braidsBytes[rightTieIdx + 3], 255);
+      expect(braidsBytes[rightTieIdx], greaterThan(braidsBytes[rightTieIdx + 2]));
+
+      // 2. cuteBun pink hair tie sits visibly at bun-crown junction (0.50, 0.175).
+      final bunBytes = await compose(
+        _config(
+          hairStyle: AvatarHairStyle.cuteBun,
+          hairColor: AvatarHairColor.espresso,
+        ),
+      );
+      final bunTieIdx = ((0.175 * dim).round() * dim + (0.50 * dim).round()) * 4;
+      expect(bunBytes[bunTieIdx + 3], 255);
+      expect(bunBytes[bunTieIdx], greaterThan(160));
+      expect(bunBytes[bunTieIdx], greaterThan(bunBytes[bunTieIdx + 1] + 40));
+
+      // 3. highPonytail pink scrunchie sits visibly near (0.675, 0.195).
+      final ponyBytes = await compose(
+        _config(
+          hairStyle: AvatarHairStyle.highPonytail,
+          hairColor: AvatarHairColor.espresso,
+        ),
+      );
+      final ponyTieIdx = ((0.195 * dim).round() * dim + (0.675 * dim).round()) * 4;
+      expect(ponyBytes[ponyTieIdx + 3], 255);
+      expect(ponyBytes[ponyTieIdx], greaterThan(160));
+      expect(ponyBytes[ponyTieIdx], greaterThan(ponyBytes[ponyTieIdx + 1] + 40));
+    });
+
+    test('roundGlasses bridge stays outside both circular lenses', () async {
+      const dim = 200;
+      final bytes = await _renderBytes(
+        (canvas, size) {
+          final cfg = _config(accessory: AvatarAccessory.roundGlasses);
+          drawAccessory(canvas, size, cfg, ClayPalette.hair(cfg.hairColor));
+        },
+        dimension: dim,
+      );
+
+      // Inside the left lens near its inner rim (x = 0.470..0.478, y = 0.448..0.460)
+      // there must be NO opaque bronze frame stroke (lens tint alpha is ~0.14 = ~36).
+      for (final xFrac in const [0.468, 0.474, 0.480]) {
+        final idx = ((0.456 * dim).round() * dim + (xFrac * dim).round()) * 4;
+        expect(
+          bytes[idx + 3],
+          lessThan(120),
+          reason: 'bridge must not intrude inside left lens at x=$xFrac',
+        );
+      }
+
+      // And right at the gap center (x = 0.50, y = 0.449), bridge stroke is drawn opaque.
+      final bridgeIdx = ((0.449 * dim).round() * dim + (0.50 * dim).round()) * 4;
+      expect(bytes[bridgeIdx + 3], 255);
+    });
   });
 }

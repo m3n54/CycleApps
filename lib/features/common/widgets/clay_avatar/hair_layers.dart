@@ -329,8 +329,6 @@ void _drawLongFlowBack(Canvas canvas, double w, double h, double s, ClayColorRam
 
 void _drawTwinBraidsBack(Canvas canvas, double w, double h, double s, ClayColorRamp ramp) {
   _drawBackCrownBase(canvas, w, h, s, ramp, widthScale: 1.02);
-  _drawBraid(canvas, w, h, s, ramp, side: -1);
-  _drawBraid(canvas, w, h, s, ramp, side: 1);
 }
 
 void _drawBraid(
@@ -419,7 +417,6 @@ void _drawHighPonytailBack(Canvas canvas, double w, double h, double s, ClayColo
   canvas.restore();
 
   _drawBackCrownBase(canvas, w, h, s, ramp, widthScale: 0.96);
-  _drawHairTieBand(canvas, Offset(w * 0.635, h * 0.195), w * 0.048, h * 0.022, 0.52, s);
 }
 
 void _drawSoftCurtainBack(Canvas canvas, double w, double h, double s, ClayColorRamp ramp) {
@@ -462,7 +459,6 @@ void _drawCuteBunBack(Canvas canvas, double w, double h, double s, ClayColorRamp
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.005),
   );
 
-  _drawHairTieBand(canvas, Offset(w * 0.50, h * 0.195), w * 0.085, h * 0.019, 0.0, s);
   _drawBackCrownBase(canvas, w, h, s, ramp, widthScale: 0.95);
 }
 
@@ -613,6 +609,11 @@ void _drawLongFlowFront(Canvas canvas, double w, double h, double s, ClayColorRa
 }
 
 void _drawTwinBraidsFront(Canvas canvas, double w, double h, double s, ClayColorRamp ramp) {
+  // Kepangan digambar di depan bahu agar seluruh ruas, ikat rambut, dan ujungnya
+  // terlihat jelas sementara pangkalnya terselip rapi di balik helaian samping.
+  _drawBraid(canvas, w, h, s, ramp, side: -1);
+  _drawBraid(canvas, w, h, s, ramp, side: 1);
+
   final path = Path()
     ..moveTo(w * 0.22, h * 0.46)
     ..cubicTo(w * 0.21, h * 0.235, w * 0.35, h * 0.145, w * 0.50, h * 0.145)
@@ -651,6 +652,7 @@ void _drawHighPonytailFront(Canvas canvas, double w, double h, double s, ClayCol
   canvas.drawPath(path, _clayHairPaint(path.getBounds(), ramp, radius: 0.9));
   _drawHairRim(canvas, path, s, ramp);
   _drawSpecularCrownArc(canvas, w, h, s, ramp, cy: 0.235, rotation: -0.14);
+  _drawHairTieBand(canvas, Offset(w * 0.675, h * 0.195), w * 0.048, h * 0.022, 0.52, s);
 }
 
 void _drawSoftCurtainFront(Canvas canvas, double w, double h, double s, ClayColorRamp ramp) {
@@ -699,6 +701,7 @@ void _drawCuteBunFront(Canvas canvas, double w, double h, double s, ClayColorRam
   canvas.drawPath(path, _clayHairPaint(path.getBounds(), ramp, radius: 0.90));
   _drawHairRim(canvas, path, s, ramp);
   _drawSpecularCrownArc(canvas, w, h, s, ramp, cy: 0.245, rx: 0.145);
+  _drawHairTieBand(canvas, Offset(w * 0.50, h * 0.175), w * 0.082, h * 0.019, 0.0, s);
 }
 
 // =============================================================================
