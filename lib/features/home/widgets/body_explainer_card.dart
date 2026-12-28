@@ -15,6 +15,7 @@ class BodyExplainerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final accent = CycleColors.adaptiveAccent(context);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -55,10 +56,10 @@ class BodyExplainerCard extends StatelessWidget {
                   color: CycleColors.accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.lightbulb_outline_rounded,
                   size: 18,
-                  color: CycleColors.accent,
+                  color: accent,
                 ),
               ),
               const SizedBox(width: 10),
@@ -67,7 +68,7 @@ class BodyExplainerCard extends StatelessWidget {
                   explanation.title,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: CycleColors.accent,
+                    color: accent,
                   ),
                 ),
               ),
@@ -96,10 +97,10 @@ class BodyExplainerCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.spa_rounded,
                   size: 16,
-                  color: CycleColors.accent,
+                  color: accent,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -110,7 +111,7 @@ class BodyExplainerCard extends StatelessWidget {
                         'Tips Pereda Cepat',
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: CycleColors.accent,
+                          color: accent,
                         ),
                       ),
                       const SizedBox(height: 2),

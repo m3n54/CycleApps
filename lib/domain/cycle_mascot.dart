@@ -111,19 +111,19 @@ enum PartnerAvatar {
 enum MascotMoodState {
   comfyRest(
     badgeEmoji: '🧸',
-    statusLabel: 'Mode Istirahat & Kompres Hangat',
+    statusLabel: 'Mode Istirahat',
   ),
   sparklingHappy(
     badgeEmoji: '✨',
-    statusLabel: 'Mode Ceria & Penuh Semangat',
+    statusLabel: 'Mode Ceria',
   ),
   glowingLove(
     badgeEmoji: '💖',
-    statusLabel: 'Mode Berbinar & Penuh Cinta',
+    statusLabel: 'Mode Berbinar',
   ),
   cravingPouty(
     badgeEmoji: '🍫',
-    statusLabel: 'Mode Manja & Pengen Jajan Manis',
+    statusLabel: 'Mode Manja',
   );
 
   const MascotMoodState({

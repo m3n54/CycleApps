@@ -17,6 +17,8 @@ class TodaySummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
     final cardColor = isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight;
     final borderColor = isDark ? CycleColors.borderDark : CycleColors.borderLight;
     final hasData = entry != null && !entry!.isEmpty;
@@ -40,10 +42,10 @@ class TodaySummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.today_rounded,
                 size: 18,
-                color: CycleColors.primary,
+                color: primary,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -86,13 +88,13 @@ class TodaySummaryCard extends StatelessWidget {
                   _SummaryChip(
                     icon: Icons.healing_rounded,
                     label: symptomLabels[symptom]!,
-                    color: CycleColors.primary,
+                    color: primary,
                   ),
                 for (final mood in entry!.moods)
                   _SummaryChip(
                     icon: Icons.mood_rounded,
                     label: moodLabels[mood]!,
-                    color: CycleColors.accent,
+                    color: accent,
                   ),
                 if (entry!.cervicalMucus != null)
                   _SummaryChip(
@@ -110,7 +112,7 @@ class TodaySummaryCard extends StatelessWidget {
                   _SummaryChip(
                     icon: Icons.task_alt_rounded,
                     label: '${entry!.selfCareCompleted.length} misi self-care',
-                    color: CycleColors.primary,
+                    color: primary,
                   ),
               ],
             ),
@@ -141,18 +143,18 @@ class TodaySummaryCard extends StatelessWidget {
                   ),
                 );
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.insights_rounded,
                 size: 18,
-                color: CycleColors.primary,
+                color: primary,
               ),
-              label: const Text(
+              label: Text(
                 'Lihat Analisis & Grafik Siklus Lengkap 📈',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
               ),
             ),

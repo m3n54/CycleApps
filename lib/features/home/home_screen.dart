@@ -27,7 +27,9 @@ import 'widgets/in_app_update_dialog.dart';
 import 'widgets/update_banner_card.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenCoupleSpace});
+
+  final VoidCallback? onOpenCoupleSpace;
 
   void _openTodayLog(BuildContext context, DateTime today) {
     Navigator.of(context).push(
@@ -38,6 +40,10 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _openCoupleSpace(BuildContext context) {
+    if (onOpenCoupleSpace != null) {
+      onOpenCoupleSpace!();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const CoupleSpaceScreen(),
@@ -201,12 +207,17 @@ class HomeScreen extends ConsumerWidget {
     });
 
     // Incoming love interaction banner
+    final effectiveNow = (now.year == today.year &&
+            now.month == today.month &&
+            now.day == today.day)
+        ? now
+        : DateTime(today.year, today.month, today.day, 23, 59, 59);
     CoupleInteraction? incomingLove;
     for (final interaction in interactions) {
       if (user != null && interaction.senderUid != user.uid) {
         final isUnreplied = !interaction.isRead || interaction.repliedAt == null;
-        final isRecent = now.difference(interaction.createdAt).inHours.abs() < 24 ||
-            today.difference(interaction.createdAt).inHours.abs() < 24;
+        final age = effectiveNow.difference(interaction.createdAt);
+        final isRecent = age.inHours < 24 && age >= const Duration(minutes: -5);
         if (isUnreplied && isRecent) {
           incomingLove = interaction;
         }
@@ -293,10 +304,10 @@ class HomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_forward_ios_rounded,
                                 size: 14,
-                                color: CycleColors.primary,
+                                color: CycleColors.adaptivePrimary(context),
                               ),
                             ],
                           ),

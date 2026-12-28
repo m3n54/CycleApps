@@ -21,6 +21,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
     final unreadCount = ref.watch(unreadCoupleInteractionsCountProvider);
 
     final Widget coupleIcon = unreadCount > 0
@@ -28,10 +29,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         : const Icon(Icons.favorite_border_rounded);
 
     final Widget coupleSelectedIcon = unreadCount > 0
-        ? const Badge(
-            child: Icon(Icons.favorite_rounded, color: CycleColors.primary),
+        ? Badge(
+            child: Icon(Icons.favorite_rounded, color: primary),
           )
-        : const Icon(Icons.favorite_rounded, color: CycleColors.primary);
+        : Icon(Icons.favorite_rounded, color: primary);
 
     return Scaffold(
       body: IndexedStack(
@@ -39,7 +40,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         children: [
           TickerMode(
             enabled: _index == 0,
-            child: const HomeScreen(),
+            child: HomeScreen(
+              onOpenCoupleSpace: () => setState(() => _index = 2),
+            ),
           ),
           TickerMode(
             enabled: _index == 1,
@@ -58,27 +61,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         backgroundColor: isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight,
-        indicatorColor: CycleColors.primary.withValues(alpha: 0.14),
+        indicatorColor: primary.withValues(alpha: isDark ? 0.2 : 0.14),
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.spa_outlined),
-            selectedIcon: Icon(Icons.spa, color: CycleColors.primary),
+          NavigationDestination(
+            icon: const Icon(Icons.spa_outlined),
+            selectedIcon: Icon(Icons.spa, color: primary),
             label: 'Beranda',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month, color: CycleColors.primary),
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month, color: primary),
             label: 'Kalender',
           ),
           NavigationDestination(
             icon: coupleIcon,
             selectedIcon: coupleSelectedIcon,
-            label: 'Ruang Pasangan',
+            label: 'Pasangan',
+            tooltip: 'Ruang Pasangan',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: CycleColors.primary),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: primary),
             label: 'Pengaturan',
           ),
         ],

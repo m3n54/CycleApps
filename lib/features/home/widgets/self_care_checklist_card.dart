@@ -21,6 +21,7 @@ class SelfCareChecklistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
     final cardColor = isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight;
     final borderColor = isDark ? CycleColors.borderDark : CycleColors.borderLight;
 
@@ -51,13 +52,13 @@ class SelfCareChecklistCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.12),
+                  color: primary.withValues(alpha: isDark ? 0.18 : 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.task_alt_rounded,
                   size: 18,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -74,14 +75,14 @@ class SelfCareChecklistCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: CycleColors.primary.withValues(alpha: 0.12),
+                    color: primary.withValues(alpha: isDark ? 0.18 : 0.12),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '$completedCount/$totalCount selesai',
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: CycleColors.primary,
+                      color: primary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -95,8 +96,8 @@ class SelfCareChecklistCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: CycleColors.primary.withValues(alpha: 0.12),
-              valueColor: const AlwaysStoppedAnimation<Color>(CycleColors.primary),
+              backgroundColor: primary.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(primary),
             ),
           ),
           const SizedBox(height: 12),
@@ -188,7 +189,7 @@ class _MissionTile extends StatelessWidget {
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
                 color: isCompleted
-                    ? CycleColors.primary
+                    ? CycleColors.adaptivePrimary(context)
                     : theme.colorScheme.onSurface.withValues(alpha: 0.4),
                 size: 22,
               ),

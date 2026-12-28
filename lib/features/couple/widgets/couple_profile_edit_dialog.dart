@@ -136,11 +136,15 @@ class _CoupleProfileEditDialogState
             // Cewek / Owner Name
             Row(
               children: [
-                const Icon(Icons.female_rounded, color: CycleColors.primary, size: 16),
+                Icon(Icons.female_rounded, color: CycleColors.adaptivePrimary(context), size: 16),
                 const SizedBox(width: 4),
-                Text(
-                  ownerFieldLabel,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    ownerFieldLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -148,9 +152,11 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('profileNameInput'),
               controller: _cewekNameController,
+              maxLength: 80,
               decoration: InputDecoration(
+                counterText: '',
                 hintText: 'Misal: Nata',
-                prefixIcon: const Icon(Icons.face_3_rounded, color: CycleColors.primary, size: 18),
+                prefixIcon: Icon(Icons.face_3_rounded, color: CycleColors.adaptivePrimary(context), size: 18),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
@@ -173,9 +179,13 @@ class _CoupleProfileEditDialogState
               children: [
                 const Icon(Icons.male_rounded, color: CycleColors.secondary, size: 16),
                 const SizedBox(width: 4),
-                Text(
-                  partnerFieldLabel,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    partnerFieldLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -183,7 +193,9 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('partnerNameInput'),
               controller: _cowokNameController,
+              maxLength: 80,
               decoration: InputDecoration(
+                counterText: '',
                 hintText: isOwner ? 'Misal: Menza / Ayang' : 'Misal: Menza',
                 prefixIcon: const Icon(Icons.face_6_rounded, color: CycleColors.secondary, size: 18),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),

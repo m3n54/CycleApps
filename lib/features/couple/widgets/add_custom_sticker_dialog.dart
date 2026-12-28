@@ -56,6 +56,13 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
       return;
     }
 
+    final existingStickers =
+        ref.read(activeProfileProvider).valueOrNull?.customStickers.length ?? 0;
+    if (existingStickers >= 50) {
+      setState(() => _errorMessage = 'Batas maksimal 50 stiker kustom tercapai.');
+      return;
+    }
+
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -99,7 +106,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,13 +140,13 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // Selected emoji preview
               Center(
                 child: Container(
-                  width: 68,
-                  height: 68,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: CycleColors.primary.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
@@ -151,11 +158,11 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                   alignment: Alignment.center,
                   child: Text(
                     _selectedEmoji,
-                    style: const TextStyle(fontSize: 34),
+                    style: const TextStyle(fontSize: 30),
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
               // Emoji picker grid
               const Text(
@@ -225,32 +232,33 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      key: const Key('stickerTypeCare'),
-                      label: const Text('Kirim Perhatian'),
-                      selected: !_isReply,
-                      onSelected: (val) {
-                        if (val) setState(() => _isReply = false);
-                      },
-                    ),
+                  ChoiceChip(
+                    key: const Key('stickerTypeCare'),
+                    visualDensity: VisualDensity.compact,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    label: const Text('Kirim Perhatian', style: TextStyle(fontSize: 12.5)),
+                    selected: !_isReply,
+                    onSelected: (val) {
+                      if (val) setState(() => _isReply = false);
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ChoiceChip(
-                      key: const Key('stickerTypeReply'),
-                      label: const Text('Balasan Cepat'),
-                      selected: _isReply,
-                      onSelected: (val) {
-                        if (val) setState(() => _isReply = true);
-                      },
-                    ),
+                  ChoiceChip(
+                    key: const Key('stickerTypeReply'),
+                    visualDensity: VisualDensity.compact,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    label: const Text('Balasan Cepat', style: TextStyle(fontSize: 12.5)),
+                    selected: _isReply,
+                    onSelected: (val) {
+                      if (val) setState(() => _isReply = true);
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // Action buttons
               Row(

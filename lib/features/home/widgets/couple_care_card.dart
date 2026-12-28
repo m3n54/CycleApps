@@ -136,18 +136,18 @@ class CoupleCareCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: CycleColors.primary.withValues(alpha: 0.1),
+                color: CycleColors.adaptivePrimary(context).withValues(alpha: isDark ? 0.16 : 0.1),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: CycleColors.primary.withValues(alpha: 0.3),
+                  color: CycleColors.adaptivePrimary(context).withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.mark_chat_read_rounded,
                     size: 18,
-                    color: CycleColors.primary,
+                    color: CycleColors.adaptivePrimary(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -155,7 +155,7 @@ class CoupleCareCard extends StatelessWidget {
                       'Balasan Pasangan: ${CoupleCareCatalog.reactionLabel(signalReaction!)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: CycleColors.primary,
+                        color: CycleColors.adaptivePrimary(context),
                       ),
                     ),
                   ),
@@ -177,6 +177,7 @@ class CoupleCareCard extends StatelessWidget {
   ) {
     final tip = CoupleCareCatalog.partnerTipForPhase(phase);
     final subject = partnerName.trim().isEmpty ? 'Pasanganmu' : partnerName.trim();
+    final primary = CycleColors.adaptivePrimary(context);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -200,13 +201,13 @@ class CoupleCareCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: CycleColors.primary.withValues(alpha: 0.12),
+                  color: primary.withValues(alpha: isDark ? 0.18 : 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.volunteer_activism_rounded,
                   size: 18,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -225,7 +226,7 @@ class CoupleCareCard extends StatelessWidget {
             tip.title,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w700,
-              color: CycleColors.primary,
+              color: primary,
             ),
           ),
           const SizedBox(height: 4),
@@ -242,16 +243,16 @@ class CoupleCareCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: isDark
                   ? CycleColors.backgroundDark.withValues(alpha: 0.6)
-                  : CycleColors.primary.withValues(alpha: 0.06),
+                  : primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.tips_and_updates_rounded,
                   size: 16,
-                  color: CycleColors.primary,
+                  color: primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(

@@ -7,6 +7,7 @@ import '../../state/providers.dart';
 import '../../state/update_controller.dart';
 import '../../theme/cycle_theme.dart';
 import '../calendar/prediction_summary.dart';
+import '../common/widgets/avatar_3d_view.dart';
 import '../common/widgets/responsive_bounds.dart';
 import '../couple/widgets/couple_invite_dialogs.dart';
 import '../couple/widgets/couple_profile_edit_dialog.dart';
@@ -151,6 +152,8 @@ class SettingsScreen extends ConsumerWidget {
     }
 
     final isOwner = user != null && profile != null && profile.isOwner(user.uid);
+    final primary = CycleColors.adaptivePrimary(context);
+    final accent = CycleColors.adaptiveAccent(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Profil')),
@@ -166,14 +169,26 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     _SettingsTile(
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: CycleColors.primary,
-                        ),
-                      ),
+                      leading: profile != null
+                          ? Avatar3DView(
+                              assetPath: isOwner
+                                  ? profile.selectedMascot.profileAssetPath
+                                  : profile.partnerAvatar.assetPath,
+                              fallbackEmoji: isOwner
+                                  ? profile.selectedMascot.emoji
+                                  : profile.partnerAvatar.emoji,
+                              accentColor: primary,
+                              size: 46,
+                              isCircular: true,
+                              semanticsLabel: 'Avatar Profil',
+                            )
+                          : CircleAvatar(
+                              backgroundColor: primary.withValues(alpha: 0.14),
+                              child: Icon(
+                                Icons.favorite_rounded,
+                                color: primary,
+                              ),
+                            ),
                       title: Text(
                         profile?.name ?? '-',
                         style: theme.textTheme.titleMedium
@@ -197,10 +212,8 @@ class SettingsScreen extends ConsumerWidget {
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                foregroundColor: CycleColors.primary,
-                                side: const BorderSide(
-                                  color: CycleColors.primary,
-                                ),
+                                foregroundColor: primary,
+                                side: BorderSide(color: primary),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -213,67 +226,98 @@ class SettingsScreen extends ConsumerWidget {
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 12,
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
                             color: theme.brightness == Brightness.dark
-                                ? CycleColors.primary.withValues(alpha: 0.1)
+                                ? primary.withValues(alpha: 0.12)
                                 : const Color(0xFFFFF0F5),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color:
-                                  CycleColors.primary.withValues(alpha: 0.2),
+                              color: primary.withValues(alpha: 0.25),
                             ),
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              Column(
-                                children: [
-                                  Text(
-                                    'Cewek (Pemilik)',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.6),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    Avatar3DView(
+                                      assetPath: profile.selectedMascot.profileAssetPath,
+                                      fallbackEmoji: profile.selectedMascot.emoji,
+                                      accentColor: primary,
+                                      size: 38,
+                                      isCircular: true,
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '🌸 ${profile.name.isNotEmpty ? profile.name : '-'}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Cewek (Pemilik)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.65),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '🌸 ${profile.name.isNotEmpty ? profile.name : '-'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              const Text('💕', style: TextStyle(fontSize: 18)),
-                              Column(
-                                children: [
-                                  Text(
-                                    'Cowok (Pasangan)',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.6),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 6),
+                                child: Text('💕', style: TextStyle(fontSize: 18)),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    Avatar3DView(
+                                      assetPath: profile.partnerAvatar.assetPath,
+                                      fallbackEmoji: profile.partnerAvatar.emoji,
+                                      accentColor: CycleColors.secondary,
+                                      size: 38,
+                                      isCircular: true,
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '💙 ${profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14,
-                                      color: profile.partnerName.isNotEmpty
-                                          ? null
-                                          : Colors.grey,
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Cowok (Pasangan)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.colorScheme.onSurface
+                                            .withValues(alpha: 0.65),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '💙 ${profile.partnerName.isNotEmpty ? profile.partnerName : 'Belum diatur'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                        color: profile.partnerName.isNotEmpty
+                                            ? null
+                                            : Colors.grey,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -284,11 +328,10 @@ class SettingsScreen extends ConsumerWidget {
                       const Divider(height: 1),
                       _SettingsTile(
                         leading: CircleAvatar(
-                          backgroundColor:
-                              CycleColors.accent.withValues(alpha: 0.14),
-                          child: const Icon(
+                          backgroundColor: accent.withValues(alpha: 0.16),
+                          child: Icon(
                             Icons.group_add_rounded,
-                            color: CycleColors.accent,
+                            color: accent,
                           ),
                         ),
                         title: const Text(
@@ -309,11 +352,10 @@ class SettingsScreen extends ConsumerWidget {
                     const Divider(height: 1),
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(
+                        backgroundColor: primary.withValues(alpha: 0.14),
+                        child: Icon(
                           Icons.link_rounded,
-                          color: CycleColors.primary,
+                          color: primary,
                         ),
                       ),
                       title: const Text(
@@ -377,10 +419,10 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.palette_outlined,
                           size: 20,
-                          color: CycleColors.primary,
+                          color: primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -440,11 +482,10 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            CycleColors.primary.withValues(alpha: 0.14),
-                        child: const Icon(
+                        backgroundColor: primary.withValues(alpha: 0.14),
+                        child: Icon(
                           Icons.verified_outlined,
-                          color: CycleColors.primary,
+                          color: primary,
                         ),
                       ),
                       title: const Text(
@@ -456,11 +497,10 @@ class SettingsScreen extends ConsumerWidget {
                     const Divider(height: 1),
                     _SettingsTile(
                       leading: CircleAvatar(
-                        backgroundColor:
-                            CycleColors.accent.withValues(alpha: 0.14),
-                        child: const Icon(
+                        backgroundColor: accent.withValues(alpha: 0.16),
+                        child: Icon(
                           Icons.system_update_rounded,
-                          color: CycleColors.accent,
+                          color: accent,
                         ),
                       ),
                       title: Text(

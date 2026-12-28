@@ -23,10 +23,12 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
   late final Animation<double> _scaleAnimation;
+  bool _isTestEnv = false;
 
   @override
   void initState() {
     super.initState();
+    _isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains('Test');
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -35,9 +37,19 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
     _scaleAnimation = Tween<double>(begin: 0.9, end: 1.15).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
+  }
 
-    final bindingName = WidgetsBinding.instance.runtimeType.toString();
-    if (!bindingName.contains('Test')) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations =
+        _isTestEnv || MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      if (_pulseController.isAnimating) {
+        _pulseController.stop();
+        _pulseController.value = 0.5;
+      }
+    } else if (!_pulseController.isAnimating) {
       _pulseController.repeat(reverse: true);
     }
   }
@@ -93,6 +105,7 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
     );
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = CycleColors.adaptivePrimary(context);
 
     return Container(
       width: double.infinity,
@@ -117,26 +130,29 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // User Avatar
-              _buildAvatar(
-                context: context,
-                label: myDisplayName,
-                assetPath: myAsset,
-                fallbackEmoji: myEmoji,
-                color: isOwner ? CycleColors.primary : CycleColors.secondary,
+              Flexible(
+                child: _buildAvatar(
+                  context: context,
+                  label: myDisplayName,
+                  assetPath: myAsset,
+                  fallbackEmoji: myEmoji,
+                  color: isOwner ? primary : CycleColors.secondary,
+                ),
               ),
 
               // Animated connector
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 24,
+                      width: 18,
                       height: 2,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            CycleColors.primary.withValues(alpha: 0.4),
+                            primary.withValues(alpha: 0.4),
                             CycleColors.secondary,
                           ],
                         ),
@@ -148,25 +164,25 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                         child: Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: CycleColors.primary.withValues(alpha: 0.12),
+                            color: primary.withValues(alpha: 0.14),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.favorite_rounded,
-                            color: CycleColors.primary,
+                            color: primary,
                             size: 18,
                           ),
                         ),
                       ),
                     ),
                     Container(
-                      width: 24,
+                      width: 18,
                       height: 2,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
                             CycleColors.secondary,
-                            CycleColors.primary.withValues(alpha: 0.4),
+                            primary.withValues(alpha: 0.4),
                           ],
                         ),
                       ),
@@ -176,12 +192,14 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
               ),
 
               // Partner Avatar
-              _buildAvatar(
-                context: context,
-                label: partnerDisplayName,
-                assetPath: partnerAsset,
-                fallbackEmoji: partnerEmoji,
-                color: isOwner ? CycleColors.secondary : CycleColors.primary,
+              Flexible(
+                child: _buildAvatar(
+                  context: context,
+                  label: partnerDisplayName,
+                  assetPath: partnerAsset,
+                  fallbackEmoji: partnerEmoji,
+                  color: isOwner ? CycleColors.secondary : primary,
+                ),
               ),
             ],
           ),
@@ -235,20 +253,20 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: CycleColors.primary.withValues(alpha: isDark ? 0.15 : 0.08),
+                    color: primary.withValues(alpha: isDark ? 0.18 : 0.08),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: CycleColors.primary.withValues(alpha: 0.25),
+                      color: primary.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Text(
                     daysTogether != null
                         ? '💕 $daysTogether Hari Bersama'
                         : 'Atur Tanggal Jadian 💕',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: CycleColors.primary,
+                      color: primary,
                     ),
                   ),
                 ),

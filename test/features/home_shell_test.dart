@@ -39,7 +39,7 @@ void main() {
 
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Kalender'), findsOneWidget);
-    expect(find.text('Ruang Pasangan'), findsOneWidget);
+    expect(find.text('Pasangan'), findsOneWidget);
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CalendarScreen), findsOneWidget);
 
-    await tester.tap(find.text('Ruang Pasangan'));
+    await tester.tap(find.text('Pasangan'));
     await tester.pumpAndSettle();
     expect(find.byType(CoupleSpaceScreen), findsOneWidget);
 
@@ -134,8 +134,8 @@ void main() {
       expect(doc.data()?['isRead'], isFalse);
       expect(find.byType(Badge), findsWidgets);
 
-      // Switch to Ruang Pasangan tab (index 2): message is now marked read
-      await tester.tap(find.text('Ruang Pasangan'));
+      // Switch to Pasangan tab (index 2): message is now marked read
+      await tester.tap(find.text('Pasangan'));
       await tester.pumpAndSettle();
 
       doc = await db.doc('profiles/p1/interactions/i_unread').get();

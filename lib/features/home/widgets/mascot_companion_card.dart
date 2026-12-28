@@ -34,6 +34,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
   late final AnimationController _floatController;
   late final AnimationController _bounceController;
   late final Animation<double> _bounceScale;
+  late final Listenable _avatarAnimation;
   bool _isTestEnv = false;
 
   @override
@@ -53,8 +54,20 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       TweenSequenceItem(tween: Tween(begin: 0.93, end: 1.05), weight: 35),
       TweenSequenceItem(tween: Tween(begin: 1.05, end: 1.0), weight: 30),
     ]).animate(CurvedAnimation(parent: _bounceController, curve: Curves.easeOut));
+    _avatarAnimation = Listenable.merge([_floatController, _bounceController]);
+  }
 
-    if (!_isTestEnv) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations =
+        _isTestEnv || MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      if (_floatController.isAnimating) {
+        _floatController.stop();
+        _floatController.value = 0.5;
+      }
+    } else if (!_floatController.isAnimating) {
       _floatController.repeat(reverse: true);
     }
   }
@@ -155,6 +168,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
       partnerName: widget.partnerName,
     );
     final activeQuote = messages[_quoteIndex % messages.length];
+    final primary = CycleColors.adaptivePrimary(context);
     final accentColor = Color(widget.character.accentColorValue);
 
     return Container(
@@ -189,15 +203,15 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: CycleColors.primary.withValues(alpha: 0.12),
+                      color: primary.withValues(alpha: isDark ? 0.18 : 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${moodState.badgeEmoji} ${widget.character.displayName} • ${moodState.statusLabel}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: CycleColors.primary,
+                        color: primary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -213,13 +227,13 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 ),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 14, color: CycleColors.primary),
-                label: const Text(
+                icon: Icon(Icons.auto_awesome_rounded, size: 14, color: primary),
+                label: Text(
                   'Ganti',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: CycleColors.primary,
+                    color: primary,
                   ),
                 ),
               ),
@@ -237,9 +251,11 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
                 children: [
                   RepaintBoundary(
                     child: AnimatedBuilder(
-                      animation: Listenable.merge([_floatController, _bounceController]),
+                      animation: _avatarAnimation,
                       builder: (context, child) {
-                        final dy = _isTestEnv
+                        final disableAnimations =
+                            _isTestEnv || MediaQuery.disableAnimationsOf(context);
+                        final dy = disableAnimations
                             ? 0.0
                             : (Curves.easeInOut.transform(_floatController.value) - 0.5) * 8.0;
                         return Transform.translate(
@@ -336,6 +352,7 @@ class _MascotPickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Color(character.accentColorValue);
+    final primary = CycleColors.adaptivePrimary(context);
     return InkWell(
       key: Key('mascot_option_${character.name}'),
       onTap: onTap,
@@ -348,17 +365,17 @@ class _MascotPickerTile extends StatelessWidget {
               : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.grey.withValues(alpha: 0.05)),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isSelected ? CycleColors.primary : Colors.grey.withValues(alpha: 0.22),
+            color: isSelected ? primary : Colors.grey.withValues(alpha: 0.22),
             width: isSelected ? 2 : 1,
           ),
         ),
         child: Stack(
           children: [
             if (isSelected)
-              const Positioned(
+              Positioned(
                 top: 0,
                 right: 0,
-                child: Icon(Icons.check_circle_rounded, size: 18, color: CycleColors.primary),
+                child: Icon(Icons.check_circle_rounded, size: 18, color: primary),
               ),
             Center(
               child: Column(

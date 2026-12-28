@@ -9,6 +9,7 @@ class CycleColors {
   static const primaryDark = Color(0xFFF472B6);
   static const secondary = Color(0xFFEC4899); // Soft Berry
   static const accent = Color(0xFF7C3AED); // Fertility Lavender
+  static const accentDark = Color(0xFFA78BFA); // Dark-mode Lavender (WCAG AA)
   static const backgroundLight = Color(0xFFFDF8FA);
   static const surfaceLight = Color(0xFFFFFFFF);
   static const borderLight = Color(0xFFFCE7F0);
@@ -22,6 +23,12 @@ class CycleColors {
   static const phaseFollicular = Color(0xFFFB7185); // Warm pink
   static const phaseOvulation = Color(0xFF7C3AED); // Deep lavender
   static const phaseLuteal = Color(0xFFF43F5E); // Soft coral
+
+  static Color adaptivePrimary(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
+
+  static Color adaptiveAccent(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? accentDark : accent;
 
   static Color forPhase(CyclePhase phase) {
     switch (phase) {
@@ -69,6 +76,20 @@ class CycleTheme {
         fontWeight: FontWeight.w700,
       ),
     ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: CycleColors.surfaceLight,
+      indicatorColor: CycleColors.primary.withValues(alpha: 0.14),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? CycleColors.primary : const Color(0xFF475569),
+          overflow: TextOverflow.ellipsis,
+        );
+      }),
+    ),
   );
 
   static final ThemeData darkTheme = ThemeData(
@@ -99,6 +120,20 @@ class CycleTheme {
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: CycleColors.surfaceDark,
+      indicatorColor: CycleColors.primaryDark.withValues(alpha: 0.2),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 12,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? CycleColors.primaryDark : const Color(0xFFCBD5E1),
+          overflow: TextOverflow.ellipsis,
+        );
+      }),
     ),
   );
 }
