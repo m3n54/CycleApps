@@ -32,6 +32,17 @@ class DayRepository {
     });
   }
 
+  /// Mengambil satu dokumen harian secara langsung (digunakan untuk tanggal > 550 hari
+  /// di luar jendela stream aktif agar data historis tidak tertimpa kosong).
+  Future<DayEntry?> fetchDay({
+    required String profileId,
+    required String date,
+  }) async {
+    final snap = await _days(profileId).doc(date).get();
+    if (!snap.exists || snap.data() == null) return null;
+    return DayEntry.fromMap(snap.data()!, fallbackDate: date);
+  }
+
   /// Satu dokumen per tanggal, ditulis utuh → last-write-wins.
   /// PENTING: saat offline Future ini baru selesai setelah tersinkron;
   /// pemanggil di UI harus memakai `unawaited(...)`.

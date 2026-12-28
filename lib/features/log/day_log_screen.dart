@@ -30,28 +30,71 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   final _note = TextEditingController();
   bool _hydrated = false;
   bool _hasUserEdited = false;
+  bool _isLoadingRemote = false;
 
   String get _key => dateKey(widget.date);
+
+  bool get _isOutsideStreamWindow {
+    final today = ref.read(todayProvider);
+    final cutoff = addDays(today, -550);
+    return daysBetween(cutoff, dateOnly(widget.date)) < 0;
+  }
+
+  void _applyEntry(DayEntry e) {
+    _flow = e.flow;
+    _symptoms
+      ..clear()
+      ..addAll(e.symptoms);
+    _moods
+      ..clear()
+      ..addAll(e.moods);
+    _energy = e.energy;
+    _cervicalMucus = e.cervicalMucus;
+    _sexualActivity = e.sexualActivity;
+    _selfCareCompleted = {...e.selfCareCompleted};
+    _note.text = e.note;
+  }
 
   void _hydrateFromEntries(List<DayEntry> entries) {
     if (_hydrated || _hasUserEdited) return;
     _hydrated = true;
     for (final e in entries) {
       if (e.date == _key) {
-        _flow = e.flow;
-        _symptoms
-          ..clear()
-          ..addAll(e.symptoms);
-        _moods
-          ..clear()
-          ..addAll(e.moods);
-        _energy = e.energy;
-        _cervicalMucus = e.cervicalMucus;
-        _sexualActivity = e.sexualActivity;
-        _selfCareCompleted = {...e.selfCareCompleted};
-        _note.text = e.note;
+        _applyEntry(e);
         break;
       }
+    }
+  }
+
+  Future<void> _fetchHistoricalEntry() async {
+    final profileId = ref.read(activeProfileIdProvider).valueOrNull;
+    if (profileId == null) {
+      if (mounted) {
+        setState(() {
+          _hydrated = true;
+          _isLoadingRemote = false;
+        });
+      }
+      return;
+    }
+    try {
+      final remote = await ref.read(dayRepositoryProvider).fetchDay(
+            profileId: profileId,
+            date: _key,
+          );
+      if (!mounted) return;
+      setState(() {
+        if (remote != null && !_hasUserEdited) {
+          _applyEntry(remote);
+        }
+        _hydrated = true;
+        _isLoadingRemote = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingRemote = false;
+      });
     }
   }
 
@@ -104,9 +147,14 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   @override
   void initState() {
     super.initState();
-    final entriesAsync = ref.read(dayEntriesProvider);
-    if (entriesAsync.hasValue) {
-      _hydrateFromEntries(entriesAsync.value!);
+    if (_isOutsideStreamWindow) {
+      _isLoadingRemote = true;
+      unawaited(_fetchHistoricalEntry());
+    } else {
+      final entriesAsync = ref.read(dayEntriesProvider);
+      if (entriesAsync.hasValue) {
+        _hydrateFromEntries(entriesAsync.value!);
+      }
     }
   }
 
@@ -117,9 +165,14 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   }
 
   void _save() {
+    if (_isLoadingRemote) return;
     final profileId = ref.read(activeProfileIdProvider).valueOrNull;
     final user = ref.read(authStateProvider).valueOrNull;
     if (profileId == null || user == null) return;
+    final latestSelfCare = !_isOutsideStreamWindow
+        ? (ref.read(dayEntriesByDateProvider)[_key]?.selfCareCompleted ??
+            _selfCareCompleted)
+        : _selfCareCompleted;
     final entry = DayEntry(
       date: _key,
       flow: _flow,
@@ -128,7 +181,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
       energy: _energy,
       cervicalMucus: _cervicalMucus,
       sexualActivity: _sexualActivity,
-      selfCareCompleted: _selfCareCompleted,
+      selfCareCompleted: {...latestSelfCare},
       note: _note.text.trim(),
     );
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -178,12 +231,19 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final entriesAsync = ref.watch(dayEntriesProvider);
     ref.listen<AsyncValue<List<DayEntry>>>(dayEntriesProvider, (_, next) {
-      if (next.hasValue && !_hydrated && !_hasUserEdited && mounted) {
+      if (!_isOutsideStreamWindow &&
+          next.hasValue &&
+          !_hydrated &&
+          !_hasUserEdited &&
+          mounted) {
         setState(() => _hydrateFromEntries(next.value!));
       }
     });
 
+    final isInitialLoading =
+        _isLoadingRemote || (!_isOutsideStreamWindow && !_hydrated && entriesAsync.isLoading);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final formattedDate = formatDayMonthYearIndonesian(widget.date);
@@ -193,7 +253,9 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
         leading: const BackButton(),
         title: Text('Catatan $formattedDate'),
       ),
-      body: SingleChildScrollView(
+      body: isInitialLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,7 +450,7 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
             height: 52,
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _save,
+              onPressed: isInitialLoading ? null : _save,
               style: FilledButton.styleFrom(
                 backgroundColor: CycleColors.primary,
                 foregroundColor: Colors.white,

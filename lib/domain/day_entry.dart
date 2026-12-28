@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum FlowLevel { spotting, light, medium, heavy }
 
 enum Energy { low, medium, high }
@@ -109,6 +111,36 @@ class DayEntry {
       updatedBy: rawUpdatedBy is String ? rawUpdatedBy : null,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayEntry &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          flow == other.flow &&
+          setEquals(symptoms, other.symptoms) &&
+          setEquals(moods, other.moods) &&
+          energy == other.energy &&
+          cervicalMucus == other.cervicalMucus &&
+          sexualActivity == other.sexualActivity &&
+          setEquals(selfCareCompleted, other.selfCareCompleted) &&
+          note == other.note &&
+          updatedBy == other.updatedBy;
+
+  @override
+  int get hashCode => Object.hash(
+        date,
+        flow,
+        Object.hashAllUnordered(symptoms),
+        Object.hashAllUnordered(moods),
+        energy,
+        cervicalMucus,
+        sexualActivity,
+        Object.hashAllUnordered(selfCareCompleted),
+        note,
+        updatedBy,
+      );
 }
 
 T? enumOrNull<T extends Enum>(List<T> values, Object? name) {

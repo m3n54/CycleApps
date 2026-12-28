@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ class AuthGate extends ConsumerWidget {
       loading: () => const _Loading(),
       error: (e, _) => _Error(
         message: appErrorMessage(e),
+        onRetry: () => ref.invalidate(authStateProvider),
         onSignOut: () => ref.read(authRepositoryProvider).signOut(),
       ),
       data: (user) {
@@ -26,6 +28,7 @@ class AuthGate extends ConsumerWidget {
           loading: () => const _Loading(),
           error: (e, _) => _Error(
             message: appErrorMessage(e),
+            onRetry: () => ref.invalidate(activeProfileIdProvider),
             onSignOut: () => ref.read(authRepositoryProvider).signOut(),
           ),
           data: (id) {
@@ -33,7 +36,16 @@ class AuthGate extends ConsumerWidget {
             final profileAsync = ref.watch(activeProfileProvider);
             return profileAsync.when(
               loading: () => const _Loading(),
-              error: (_, _) => const OnboardingScreen(),
+              error: (e, _) {
+                if (e is FirebaseException && e.code == 'permission-denied') {
+                  return const OnboardingScreen();
+                }
+                return _Error(
+                  message: appErrorMessage(e),
+                  onRetry: () => ref.invalidate(activeProfileProvider),
+                  onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+                );
+              },
               data: (profile) =>
                   profile == null ? const OnboardingScreen() : const HomeShell(),
             );
@@ -55,10 +67,12 @@ class _Error extends StatelessWidget {
   const _Error({
     required this.message,
     required this.onSignOut,
+    this.onRetry,
   });
 
   final String message;
   final VoidCallback onSignOut;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -73,6 +87,14 @@ class _Error extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
+                if (onRetry != null) ...[
+                  FilledButton(
+                    key: const Key('authGateRetryBtn'),
+                    onPressed: onRetry,
+                    child: const Text('Coba Lagi'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 OutlinedButton(
                   onPressed: onSignOut,
                   child: const Text('Keluar'),

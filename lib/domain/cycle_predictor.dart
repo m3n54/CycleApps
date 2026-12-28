@@ -171,14 +171,15 @@ class CyclePredictor {
     final avgCycle =
         cycleLengths.isEmpty ? defaultCycleLength : _avgLast(cycleLengths);
 
-    // Jika baru ada 1 periode 1 hari yang masih berlangsung hari ini, jangan
-    // menurunkan avgPeriodLength menjadi 1 hari.
-    final isSingleOngoingFirstDay = periods.length == 1 &&
-        periods.single.length == 1 &&
-        daysBetween(periods.single.end, today) == 0;
-    final avgPeriod = isSingleOngoingFirstDay
+    // Kecualikan periode yang sedang berlangsung hari ini agar durasi sementara
+    // (mis. hari ke-1 atau ke-2) tidak menurunkan rata-rata durasi haid.
+    final completedPeriods = periods
+        .where((p) => daysBetween(p.end, today) > 0)
+        .map((p) => p.length)
+        .toList();
+    final avgPeriod = completedPeriods.isEmpty
         ? defaultPeriodLength
-        : _avgLast(periods.map((p) => p.length).toList());
+        : _avgLast(completedPeriods);
 
     final next = addDays(periods.last.start, avgCycle);
     final ovulation = addDays(next, -lutealDays);
