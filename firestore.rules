@@ -137,7 +137,6 @@ service cloud.firestore {
             'signalUpdatedAt',
             'signalReaction',
             'customStickers',
-            'lastInteraction',
             'selectedMascot',
             'partnerAvatar',
             'femaleAvatarConfig',
@@ -191,7 +190,21 @@ service cloud.firestore {
           && request.resource.data.moods.hasOnly(['happy', 'calm', 'sad', 'anxious', 'irritable', 'sensitive'])
           && (!('selfCareCompleted' in request.resource.data)
               || (request.resource.data.selfCareCompleted is list
-                  && request.resource.data.selfCareCompleted.size() <= 20));
+                  && request.resource.data.selfCareCompleted.size() <= 12
+                  && request.resource.data.selfCareCompleted.hasOnly([
+                    'menstrual_warm_drink',
+                    'menstrual_warm_compress',
+                    'menstrual_early_rest',
+                    'follicular_hydration',
+                    'follicular_light_move',
+                    'follicular_protein',
+                    'ovulation_extra_water',
+                    'ovulation_connect',
+                    'ovulation_antioxidant',
+                    'luteal_less_caffeine',
+                    'luteal_magnesium',
+                    'luteal_mindfulness'
+                  ])));
       }
 
       match /interactions/{interactionId} {

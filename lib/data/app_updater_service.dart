@@ -8,25 +8,24 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 /// Versi aplikasi saat ini (dapat di-override saat build via `--dart-define`).
 const String kAppVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.1.0',
+  defaultValue: '1.1.1',
 );
 const int kAppVersionCode = int.fromEnvironment(
   'APP_VERSION_CODE',
-  defaultValue: 8,
+  defaultValue: 9,
 );
 
 /// Host yang diizinkan untuk distribusi APK in-app OTA.
 const Set<String> kAllowedOtaHosts = {
   'github.com',
-  'objects.githubusercontent.com',
-  'release-assets.githubusercontent.com',
   'firebasestorage.googleapis.com',
   'cycleapps-nata.web.app',
   'cycleapps-nata.firebaseapp.com',
 };
 
 const String _kAllowedGithubReleasePrefix = '/m3n54/cycleapps/releases/download/';
-const String _kAllowedFirebaseStoragePrefix = '/v0/b/cycleapps-nata.';
+const String _kAllowedFirebaseStoragePrefix =
+    '/v0/b/cycleapps-nata.firebasestorage.app/o/';
 
 final RegExp _kSha256HexPattern = RegExp(r'^[a-fA-F0-9]{64}$');
 
@@ -64,8 +63,17 @@ class AppReleaseInfo {
   static bool isTrustedOtaUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return false;
+    final lowerRaw = trimmed.toLowerCase();
+    if (lowerRaw.contains('..') || lowerRaw.contains('%2e%2e')) {
+      return false;
+    }
     final uri = Uri.tryParse(trimmed);
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443) ||
+        uri.pathSegments.contains('..')) {
       return false;
     }
     final host = uri.host.toLowerCase();
@@ -203,15 +211,17 @@ class CombinedAppUpdaterService implements AppUpdaterService {
             return UpdateStatus.outdated;
           } else if (release.versionCode > currentVersionCode &&
               release.downloadUrl.isNotEmpty) {
-            debugPrint(
-              'Mengabaikan rilis OTA tidak valid: URL harus HTTPS pada repositori/host resmi '
-              'dan menyertakan checksum SHA-256 64-hex.',
-            );
+            if (kDebugMode) {
+              debugPrint(
+                'Mengabaikan rilis OTA tidak valid: URL harus HTTPS pada repositori/host resmi '
+                'dan menyertakan checksum SHA-256 64-hex.',
+              );
+            }
           }
         }
       }
     } catch (e) {
-      debugPrint('Firestore update check error: $e');
+      if (kDebugMode) debugPrint('Firestore update check error: $e');
       if (forceServer && !_updater.isAvailable) {
         rethrow;
       }
@@ -223,7 +233,7 @@ class CombinedAppUpdaterService implements AppUpdaterService {
         return await _updater.checkForUpdate();
       }
     } catch (e) {
-      debugPrint('Shorebird update check error: $e');
+      if (kDebugMode) debugPrint('Shorebird update check error: $e');
     }
 
     return UpdateStatus.upToDate;
@@ -283,7 +293,7 @@ class CombinedAppUpdaterService implements AppUpdaterService {
         );
         await completer.future;
       } catch (e) {
-        debugPrint('In-app OTA download error: $e');
+        if (kDebugMode) debugPrint('In-app OTA download error: $e');
         rethrow;
       } finally {
         await subscription?.cancel();

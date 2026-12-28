@@ -5,15 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 const ALLOWED_HOSTS = new Set([
   'github.com',
-  'objects.githubusercontent.com',
-  'release-assets.githubusercontent.com',
   'firebasestorage.googleapis.com',
   'cycleapps-nata.web.app',
   'cycleapps-nata.firebaseapp.com',
 ]);
 
 const ALLOWED_GITHUB_PREFIX = '/m3n54/cycleapps/releases/download/';
-const ALLOWED_FIREBASE_STORAGE_PREFIX = '/v0/b/cycleapps-nata.';
+const ALLOWED_FIREBASE_STORAGE_PREFIX = '/v0/b/cycleapps-nata.firebasestorage.app/o/';
 
 const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
 
@@ -148,11 +146,20 @@ function validateOptions(options) {
     console.error('Error: --downloadUrl wajib berupa URL HTTPS yang valid.');
     process.exit(1);
   }
+  const rawLower = options.downloadUrl.toLowerCase();
   const host = parsedUrl.hostname.toLowerCase();
   const pathLower = parsedUrl.pathname.toLowerCase();
-  if (parsedUrl.protocol !== 'https:' || !ALLOWED_HOSTS.has(host)) {
+  if (
+    parsedUrl.protocol !== 'https:' ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    (parsedUrl.port && parsedUrl.port !== '443') ||
+    rawLower.includes('..') ||
+    rawLower.includes('%2e%2e') ||
+    !ALLOWED_HOSTS.has(host)
+  ) {
     console.error(
-      `Error: --downloadUrl harus HTTPS dan berada pada host tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
+      `Error: --downloadUrl harus HTTPS yang valid (tanpa userinfo/traversal) pada host tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
     );
     process.exit(1);
   }

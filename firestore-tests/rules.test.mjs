@@ -74,7 +74,7 @@ const day = (uid, extra = {}) => ({
   energy: null,
   cervicalMucus: 'creamy',
   sexualActivity: 'protected',
-  selfCareCompleted: ['m1'],
+  selfCareCompleted: ['menstrual_warm_drink'],
   note: '',
   updatedBy: uid,
   updatedAt: serverTimestamp(),
@@ -116,6 +116,14 @@ test('member can write a valid day and invalid date/fields are rejected', async 
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { hacked: true })));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { note: 'x'.repeat(2001) })));
   await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { flow: 'unknown' })));
+  await assertFails(setDoc(doc(db, 'profiles/p1/days/2026-10-15'), day('alice', { selfCareCompleted: ['arbitrary_unbounded_payload'] })));
+});
+
+test('dead lastInteraction field cannot be written by profile members', async () => {
+  const db = as('alice');
+  await assertFails(updateDoc(doc(db, 'profiles/p1'), {
+    lastInteraction: { payload: 'x'.repeat(500) },
+  }));
 });
 
 test('stranger cannot write days', async () => {
