@@ -251,21 +251,6 @@ void main() {
       expect(PartnerAvatar.fromStorageKey(null), PartnerAvatar.skyBangs);
       expect(PartnerAvatar.fromStorageKey('invalid'), PartnerAvatar.skyBangs);
     });
-
-    test('generates deterministic WebP asset paths for all characters and moods', () {
-      expect(
-        MascotCharacter.peachBob.assetPath(MascotMoodState.comfyRest),
-        'assets/avatars/female/peachBob_comfyRest.webp',
-      );
-      expect(
-        MascotCharacter.sunnyBlonde.profileAssetPath,
-        'assets/avatars/female/sunnyBlonde_sparklingHappy.webp',
-      );
-      expect(
-        PartnerAvatar.mochaCurly.assetPath,
-        'assets/avatars/male/mochaCurly.webp',
-      );
-    });
   });
 
   group('CycleProfile new fields serialization', () {

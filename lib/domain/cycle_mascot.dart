@@ -39,11 +39,6 @@ enum MascotCharacter {
   final String tagline;
   final int accentColorValue;
 
-  String assetPath(MascotMoodState mood) =>
-      'assets/avatars/female/${name}_${mood.name}.webp';
-
-  String get profileAssetPath => assetPath(MascotMoodState.sparklingHappy);
-
   static MascotCharacter fromStorageKey(Object? raw) {
     if (raw is! String) return MascotCharacter.peachBob;
     return switch (raw) {
@@ -93,8 +88,6 @@ enum PartnerAvatar {
   final String displayName;
   final String tagline;
   final int accentColorValue;
-
-  String get assetPath => 'assets/avatars/male/$name.webp';
 
   static PartnerAvatar fromStorageKey(Object? raw) {
     if (raw is! String) return PartnerAvatar.skyBangs;
