@@ -5,6 +5,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:siklus/data/invite_code.dart';
 import 'package:siklus/data/profile_repository.dart';
+import 'package:siklus/domain/avatar_config.dart';
+import 'package:siklus/domain/cycle_mascot.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
@@ -107,5 +109,130 @@ void main() {
     await repo.removePartner(profileId: id, ownerUid: 'alice');
     profile = await db.collection('profiles').doc(id).get();
     expect(profile.data()!['memberUids'], ['alice']);
+  });
+
+  group('updateAvatarStudio', () {
+    test('persists studio fields atomically and syncs legacy selectedMascot & partnerAvatar', () async {
+      final id = await repo.createProfile(uid: 'alice', name: 'Alice');
+      final femaleAvatar = AvatarConfig.fromFemalePreset(MascotCharacter.lilacWave).copyWith(
+        hairStyle: AvatarHairStyle.highPonytail,
+        hairColor: AvatarHairColor.roseBrown,
+        outfitStyle: AvatarOutfitStyle.cardigan,
+        outfitColor: AvatarOutfitColor.berryPink,
+        faceDetail: AvatarFaceDetail.cuteFreckles,
+        accessory: AvatarAccessory.hairRibbon,
+        backdrop: AvatarBackdrop.blushPink,
+      );
+      final maleAvatar = AvatarConfig.fromMalePreset(PartnerAvatar.mochaCurly).copyWith(
+        skinTone: AvatarSkinTone.caramel,
+        hairStyle: AvatarHairStyle.layeredShort,
+        outfitStyle: AvatarOutfitStyle.collaredShirt,
+        outfitColor: AvatarOutfitColor.berryPink,
+        faceDetail: AvatarFaceDetail.lightStubble,
+        accessory: AvatarAccessory.squareGlasses,
+        backdrop: AvatarBackdrop.blushPink,
+      );
+
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: '  Mochi Sayang  ',
+        mascotVoiceStyle: MascotVoiceStyle.cheerfulBright,
+      );
+
+      final snap = await db.collection('profiles').doc(id).get();
+      final data = snap.data()!;
+      expect(data['femaleAvatarConfig'], femaleAvatar.toMap());
+      expect(data['maleAvatarConfig'], maleAvatar.toMap());
+      expect(data['mascotCustomName'], 'Mochi Sayang');
+      expect(data['mascotVoiceStyle'], 'cheerfulBright');
+      expect(data['selectedMascot'], 'lilacWave');
+      expect(data['partnerAvatar'], 'mochaCurly');
+    });
+
+    test('truncates mascotCustomName safely to at most 24 characters without splitting surrogates', () async {
+      final id = await repo.createProfile(uid: 'alice', name: 'Alice');
+      final femaleAvatar = AvatarConfig.fromFemalePreset(MascotCharacter.peachBob);
+      final maleAvatar = AvatarConfig.fromMalePreset(PartnerAvatar.skyBangs);
+
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: '   abcdefghijklmnopqrstuvwxyz12345   ',
+        mascotVoiceStyle: MascotVoiceStyle.sweetRomantic,
+      );
+
+      var snap = await db.collection('profiles').doc(id).get();
+      expect(snap.data()!['mascotCustomName'], 'abcdefghijklmnopqrstuvwx');
+      expect((snap.data()!['mascotCustomName'] as String).length, 24);
+
+      // Surrogate-pair emoji right across the 24th UTF-16 code unit boundary
+      const boundaryEmojiName = '12345678901234567890123🌸extra';
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: boundaryEmojiName,
+        mascotVoiceStyle: MascotVoiceStyle.calmWarm,
+      );
+
+      snap = await db.collection('profiles').doc(id).get();
+      final savedEmojiName = snap.data()!['mascotCustomName'] as String;
+      expect(savedEmojiName.length, lessThanOrEqualTo(24));
+      expect(savedEmojiName.runes.length, lessThanOrEqualTo(24));
+      expect(savedEmojiName, '12345678901234567890123');
+      // Verify no unpaired UTF-16 surrogates remain
+      expect(
+        savedEmojiName.codeUnits.any((cu) => cu >= 0xD800 && cu <= 0xDFFF),
+        isFalse,
+      );
+    });
+
+    test('round-trips via watchProfile returning resolved avatars, name, and voice style', () async {
+      final id = await repo.createProfile(uid: 'alice', name: 'Alice');
+      final femaleAvatar = AvatarConfig.fromFemalePreset(MascotCharacter.twinBraids).copyWith(
+        skinTone: AvatarSkinTone.honey,
+        outfitColor: AvatarOutfitColor.sageMint,
+        accessory: AvatarAccessory.headband,
+      );
+      final maleAvatar = AvatarConfig.fromMalePreset(PartnerAvatar.beanieChill).copyWith(
+        hairColor: AvatarHairColor.espresso,
+        outfitColor: AvatarOutfitColor.sageMint,
+        accessory: AvatarAccessory.roundGlasses,
+      );
+
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: '  Sora Kecil ',
+        mascotVoiceStyle: MascotVoiceStyle.calmWarm,
+      );
+
+      final profile = await repo.watchProfile(id).first;
+      expect(profile, isNotNull);
+      expect(profile!.selectedMascot, MascotCharacter.twinBraids);
+      expect(profile.partnerAvatar, PartnerAvatar.beanieChill);
+      expect(profile.resolvedFemaleAvatar, femaleAvatar);
+      expect(profile.resolvedMaleAvatar, maleAvatar);
+      expect(profile.resolvedMascotName, 'Sora Kecil');
+      expect(profile.mascotVoiceStyle, MascotVoiceStyle.calmWarm);
+
+      // Clearing custom name falls back to base preset display name
+      await repo.updateAvatarStudio(
+        profileId: id,
+        femaleAvatar: femaleAvatar,
+        maleAvatar: maleAvatar,
+        mascotCustomName: '   ',
+        mascotVoiceStyle: MascotVoiceStyle.sweetRomantic,
+      );
+
+      final cleared = await repo.watchProfile(id).first;
+      expect(cleared!.mascotCustomName, '');
+      expect(cleared.resolvedMascotName, MascotCharacter.twinBraids.displayName);
+      expect(cleared.mascotVoiceStyle, MascotVoiceStyle.sweetRomantic);
+    });
   });
 }

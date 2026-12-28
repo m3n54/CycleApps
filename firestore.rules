@@ -33,6 +33,31 @@ service cloud.firestore {
     }
 
     match /profiles/{profileId} {
+      function validAvatarConfigMap(cfg) {
+        return cfg == null
+          || (cfg is map
+            && cfg.keys().hasOnly([
+              'basePreset',
+              'skinTone',
+              'hairStyle',
+              'hairColor',
+              'outfitStyle',
+              'outfitColor',
+              'faceDetail',
+              'accessory',
+              'backdrop'
+            ])
+            && (!('basePreset' in cfg) || (cfg.basePreset is string && cfg.basePreset.size() <= 32))
+            && (!('skinTone' in cfg) || (cfg.skinTone is string && cfg.skinTone.size() <= 32))
+            && (!('hairStyle' in cfg) || (cfg.hairStyle is string && cfg.hairStyle.size() <= 32))
+            && (!('hairColor' in cfg) || (cfg.hairColor is string && cfg.hairColor.size() <= 32))
+            && (!('outfitStyle' in cfg) || (cfg.outfitStyle is string && cfg.outfitStyle.size() <= 32))
+            && (!('outfitColor' in cfg) || (cfg.outfitColor is string && cfg.outfitColor.size() <= 32))
+            && (!('faceDetail' in cfg) || (cfg.faceDetail is string && cfg.faceDetail.size() <= 32))
+            && (!('accessory' in cfg) || (cfg.accessory is string && cfg.accessory.size() <= 32))
+            && (!('backdrop' in cfg) || (cfg.backdrop is string && cfg.backdrop.size() <= 32)));
+      }
+
       function validProfileFields(data) {
         return (!('name' in data) || (data.name is string && data.name.size() <= 80))
           && (!('partnerName' in data) || (data.partnerName is string && data.partnerName.size() <= 80))
@@ -41,6 +66,10 @@ service cloud.firestore {
           && (!('customStickers' in data) || (data.customStickers is list && data.customStickers.size() <= 50))
           && (!('selectedMascot' in data) || data.selectedMascot == null || (data.selectedMascot is string && data.selectedMascot in ['peachBob', 'lilacWave', 'sunnyBlonde', 'twinBraids', 'mochiKitten', 'fluffyBunny', 'babyDino', 'chibiGirl']))
           && (!('partnerAvatar' in data) || data.partnerAvatar == null || (data.partnerAvatar is string && data.partnerAvatar in ['skyBangs', 'mochaCurly', 'glassesNeat', 'beanieChill']))
+          && (!('femaleAvatarConfig' in data) || validAvatarConfigMap(data.femaleAvatarConfig))
+          && (!('maleAvatarConfig' in data) || validAvatarConfigMap(data.maleAvatarConfig))
+          && (!('mascotCustomName' in data) || data.mascotCustomName == null || (data.mascotCustomName is string && data.mascotCustomName.size() <= 24))
+          && (!('mascotVoiceStyle' in data) || data.mascotVoiceStyle == null || (data.mascotVoiceStyle is string && data.mascotVoiceStyle in ['sweetRomantic', 'cheerfulBright', 'calmWarm']))
           && (!('anniversaryDate' in data) || data.anniversaryDate == null || data.anniversaryDate is timestamp || (data.anniversaryDate is string && data.anniversaryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && (!('activeSignal' in data) || data.activeSignal == null || (data.activeSignal is string && data.activeSignal.size() <= 40))
           && (!('signalUpdatedAt' in data) || data.signalUpdatedAt == null || data.signalUpdatedAt is timestamp)
@@ -111,6 +140,10 @@ service cloud.firestore {
             'lastInteraction',
             'selectedMascot',
             'partnerAvatar',
+            'femaleAvatarConfig',
+            'maleAvatarConfig',
+            'mascotCustomName',
+            'mascotVoiceStyle',
             'anniversaryDate'
           ])
           && (!('signalUpdatedAt' in request.resource.data.diff(resource.data).affectedKeys())
