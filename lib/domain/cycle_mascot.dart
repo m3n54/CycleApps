@@ -135,6 +135,35 @@ enum MascotMoodState {
   final String statusLabel;
 }
 
+/// Gaya suara pesan maskot yang dipilih pengguna.
+enum MascotVoiceStyle {
+  sweetRomantic(
+    label: 'Manis & Romantis',
+    description: 'Lembut, penuh sayang, dan hangat memeluk hati',
+  ),
+  cheerfulBright(
+    label: 'Ceria & Semangat',
+    description: 'Lincah, penuh energi positif, dan bikin tersenyum',
+  ),
+  calmWarm(
+    label: 'Tenang & Menenangkan',
+    description: 'Sabar, teduh, dan bikin hati lebih rileks',
+  );
+
+  const MascotVoiceStyle({
+    required this.label,
+    required this.description,
+  });
+
+  final String label;
+  final String description;
+
+  /// Mengurai kunci penyimpanan menjadi [MascotVoiceStyle] dengan fallback aman.
+  static MascotVoiceStyle fromStorageKey(Object? raw) =>
+      enumOrNull(MascotVoiceStyle.values, raw) ??
+      MascotVoiceStyle.sweetRomantic;
+}
+
 class CycleMascotAdvisor {
   const CycleMascotAdvisor._();
 
