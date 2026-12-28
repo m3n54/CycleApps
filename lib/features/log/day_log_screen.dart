@@ -67,17 +67,18 @@ class _DayLogScreenState extends ConsumerState<DayLogScreen> {
   }
 
   Future<void> _fetchHistoricalEntry() async {
-    final profileId = ref.read(activeProfileIdProvider).valueOrNull;
-    if (profileId == null) {
-      if (mounted) {
-        setState(() {
-          _hydrated = true;
-          _isLoadingRemote = false;
-        });
-      }
-      return;
-    }
     try {
+      final profileId = ref.read(activeProfileIdProvider).valueOrNull ??
+          await ref.read(activeProfileIdProvider.future);
+      if (profileId == null) {
+        if (mounted) {
+          setState(() {
+            _hydrated = true;
+            _isLoadingRemote = false;
+          });
+        }
+        return;
+      }
       final remote = await ref.read(dayRepositoryProvider).fetchDay(
             profileId: profileId,
             date: _key,
