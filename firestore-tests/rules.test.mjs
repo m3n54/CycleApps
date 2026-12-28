@@ -15,6 +15,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -139,14 +140,22 @@ test('user can create a profile only as its sole member', async () => {
   }));
 });
 
-test('valid single-use invite lets bob join (max 2 members) and blocks 3rd member', async () => {
+test('valid single-use invite requires atomic batch join + invite consumption and blocks 3rd member', async () => {
   const bobDb = as('bob');
   await assertSucceeds(getDoc(doc(bobDb, 'invites/ABCD2345')));
-  await assertSucceeds(updateDoc(doc(bobDb, 'profiles/p1'), {
+  // Non-atomic profile update without consuming invite MUST fail
+  await assertFails(updateDoc(doc(bobDb, 'profiles/p1'), {
     memberUids: arrayUnion('bob'),
     joinedWithCode: 'ABCD2345',
   }));
-  await assertSucceeds(updateDoc(doc(bobDb, 'invites/ABCD2345'), { usedBy: 'bob' }));
+  // Atomic batch consuming invite succeeds
+  const batch = writeBatch(bobDb);
+  batch.update(doc(bobDb, 'profiles/p1'), {
+    memberUids: arrayUnion('bob'),
+    joinedWithCode: 'ABCD2345',
+  });
+  batch.update(doc(bobDb, 'invites/ABCD2345'), { usedBy: 'bob' });
+  await assertSucceeds(batch.commit());
   await assertSucceeds(setDoc(doc(bobDb, 'profiles/p1/days/2026-10-15'), day('bob')));
 
   // Third user cannot join using already-used invite or exceed 2-member cap
@@ -208,22 +217,30 @@ test('only profile owner can create valid 8+ char invites within 24h TTL', async
 });
 
 test('owner can remove partner, partner can leave, and owner can delete profile', async () => {
-  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+  const bobDb = as('bob');
+  const batch = writeBatch(bobDb);
+  batch.update(doc(bobDb, 'profiles/p1'), {
     memberUids: arrayUnion('bob'),
     joinedWithCode: 'ABCD2345',
-  }));
-  await assertFails(deleteDoc(doc(as('bob'), 'profiles/p1')));
-  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+  });
+  batch.update(doc(bobDb, 'invites/ABCD2345'), { usedBy: 'bob' });
+  await assertSucceeds(batch.commit());
+  await assertFails(deleteDoc(doc(bobDb, 'profiles/p1')));
+  await assertSucceeds(updateDoc(doc(bobDb, 'profiles/p1'), {
     memberUids: arrayRemove('bob'),
   }));
   await assertSucceeds(deleteDoc(doc(as('alice'), 'profiles/p1')));
 });
 
 test('interactions enforce senderUid, recipient-only updates, and schema validation', async () => {
-  await assertSucceeds(updateDoc(doc(as('bob'), 'profiles/p1'), {
+  const bobDb = as('bob');
+  const batch = writeBatch(bobDb);
+  batch.update(doc(bobDb, 'profiles/p1'), {
     memberUids: arrayUnion('bob'),
     joinedWithCode: 'ABCD2345',
-  }));
+  });
+  batch.update(doc(bobDb, 'invites/ABCD2345'), { usedBy: 'bob' });
+  await assertSucceeds(batch.commit());
   // Alice creates valid interaction
   await assertSucceeds(setDoc(doc(as('alice'), 'profiles/p1/interactions/i1'), interaction('alice')));
   // Alice cannot impersonate bob

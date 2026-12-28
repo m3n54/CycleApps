@@ -28,25 +28,20 @@ class CoupleSpaceScreen extends ConsumerStatefulWidget {
 }
 
 class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
-  bool _isMarkingRead = false;
   final Set<String> _markedIds = <String>{};
 
   void _scheduleMarkUnread({
     required String profileId,
     required List<String> unreadIds,
   }) {
-    if (!widget.isVisible || _isMarkingRead) return;
+    if (!widget.isVisible) return;
     final pendingIds =
         unreadIds.where((id) => !_markedIds.contains(id)).toList();
     if (pendingIds.isEmpty) return;
 
-    _isMarkingRead = true;
     _markedIds.addAll(pendingIds);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        _isMarkingRead = false;
-        return;
-      }
+      if (!mounted) return;
       unawaited(
         ref
             .read(profileRepositoryProvider)
@@ -58,8 +53,6 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
           _markedIds.removeAll(pendingIds);
           debugPrint('Gagal menandai pesan pasangan terbaca: $e');
           return 0;
-        }).whenComplete(() {
-          _isMarkingRead = false;
         }),
       );
     });

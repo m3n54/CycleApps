@@ -259,22 +259,7 @@ class ProfileRepository {
       'createdAt': createdTimestamp,
       'isRead': false,
     };
-    final lastInteractionMap = <String, dynamic>{
-      'id': interactionRef.id,
-      'senderUid': senderUid,
-      'senderName': senderName,
-      'emoji': emoji,
-      'text': text,
-      'customNote': ?customNote,
-      'createdAt': createdTimestamp,
-    };
-
-    final batch = _db.batch()
-      ..set(interactionRef, interactionMap)
-      ..update(_profile(profileId), {
-        'lastInteraction': lastInteractionMap,
-      });
-    await batch.commit();
+    await interactionRef.set(interactionMap);
 
     return interactionRef.id;
   }
@@ -293,25 +278,11 @@ class ProfileRepository {
         .collection('interactions')
         .doc(interactionId);
 
-    await _db.runTransaction((tx) async {
-      final profileRef = _profile(profileId);
-      final profileSnap = await tx.get(profileRef);
-
-      tx.update(interactionRef, {
-        'replyEmoji': replyEmoji,
-        'replyText': replyText,
-        'repliedAt': repliedTimestamp,
-        'isRead': true,
-      });
-
-      final lastInteraction = profileSnap.data()?['lastInteraction'];
-      if (lastInteraction is Map && lastInteraction['id'] == interactionId) {
-        final updated = Map<String, dynamic>.from(lastInteraction)
-          ..['replyEmoji'] = replyEmoji
-          ..['replyText'] = replyText
-          ..['repliedAt'] = repliedTimestamp;
-        tx.update(profileRef, {'lastInteraction': updated});
-      }
+    await interactionRef.update({
+      'replyEmoji': replyEmoji,
+      'replyText': replyText,
+      'repliedAt': repliedTimestamp,
+      'isRead': true,
     });
   }
 

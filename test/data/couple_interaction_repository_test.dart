@@ -19,7 +19,7 @@ void main() {
     });
   });
 
-  test('sendInteraction adds interaction document and updates lastInteraction on profile', () async {
+  test('sendInteraction adds interaction document without writing dead lastInteraction on profile', () async {
     final id = await repo.sendInteraction(
       profileId: 'p1',
       senderUid: 'u2',
@@ -33,9 +33,10 @@ void main() {
     final doc = await db.doc('profiles/p1/interactions/$id').get();
     expect(doc.exists, isTrue);
     expect(doc.data()?['text'], 'Boba meluncur! 🛵');
+    expect(doc.data()?['emoji'], '🧋');
 
     final profileDoc = await db.doc('profiles/p1').get();
-    expect(profileDoc.data()?['lastInteraction']?['emoji'], '🧋');
+    expect(profileDoc.data()?['lastInteraction'], isNull);
   });
 
   test('replyInteraction updates reply fields on interaction document', () async {
