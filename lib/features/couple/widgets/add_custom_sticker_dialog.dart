@@ -56,8 +56,13 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
       return;
     }
 
-    final existingStickers =
-        ref.read(activeProfileProvider).valueOrNull?.customStickers.length ?? 0;
+    final existingStickers = ref
+            .read(activeProfileProvider)
+            .unwrapPrevious()
+            .valueOrNull
+            ?.customStickers
+            .length ??
+        0;
     if (existingStickers >= 50) {
       setState(() => _errorMessage = 'Batas maksimal 50 stiker kustom tercapai.');
       return;
@@ -98,6 +103,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = Theme.of(context).dividerColor;
 
     return PopScope(
       canPop: !_isSaving,
@@ -173,32 +179,42 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
               ),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 6,
+                runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: _popularEmojis.map((emoji) {
                   final isSelected = emoji == _selectedEmoji;
-                  return InkWell(
-                    key: Key('emoji_picker_$emoji'),
-                    onTap: () => setState(() => _selectedEmoji = emoji),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? CycleColors.primary.withValues(alpha: 0.18)
-                            : Colors.transparent,
+                  return Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label: 'Pilih emoji $emoji',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        key: Key('emoji_picker_$emoji'),
+                        onTap: _isSaving
+                            ? null
+                            : () => setState(() => _selectedEmoji = emoji),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? CycleColors.primary
-                              : Colors.grey.withValues(alpha: 0.2),
-                          width: isSelected ? 1.5 : 1,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? CycleColors.primary.withValues(alpha: 0.18)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? CycleColors.primary
+                                  : dividerColor.withValues(alpha: 0.4),
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(emoji, style: const TextStyle(fontSize: 20)),
                         ),
                       ),
-                      alignment: Alignment.center,
-                      child: Text(emoji, style: const TextStyle(fontSize: 20)),
                     ),
                   );
                 }).toList(),
@@ -209,6 +225,7 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
               TextField(
                 key: const Key('customStickerTextInput'),
                 controller: _textController,
+                enabled: !_isSaving,
                 maxLength: 35,
                 decoration: InputDecoration(
                   labelText: 'Kata-kata Perhatian / Balasan',
@@ -244,9 +261,11 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                     labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                     label: const Text('Kirim Perhatian', style: TextStyle(fontSize: 12.5)),
                     selected: !_isReply,
-                    onSelected: (val) {
-                      if (val) setState(() => _isReply = false);
-                    },
+                    onSelected: _isSaving
+                        ? null
+                        : (val) {
+                            if (val) setState(() => _isReply = false);
+                          },
                   ),
                   ChoiceChip(
                     key: const Key('stickerTypeReply'),
@@ -254,23 +273,26 @@ class _AddCustomStickerDialogState extends ConsumerState<AddCustomStickerDialog>
                     labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                     label: const Text('Balasan Cepat', style: TextStyle(fontSize: 12.5)),
                     selected: _isReply,
-                    onSelected: (val) {
-                      if (val) setState(() => _isReply = true);
-                    },
+                    onSelected: _isSaving
+                        ? null
+                        : (val) {
+                            if (val) setState(() => _isReply = true);
+                          },
                   ),
                 ],
               ),
               const SizedBox(height: 14),
 
               // Action buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   TextButton(
                     onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
                     child: const Text('Batal'),
                   ),
-                  const SizedBox(width: 8),
                   FilledButton.icon(
                     key: const Key('saveCustomStickerBtn'),
                     onPressed: _isSaving ? null : _handleSave,

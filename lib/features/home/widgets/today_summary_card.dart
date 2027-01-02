@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/cycle_phase.dart';
 import '../../../domain/day_entry.dart';
 import '../../../domain/labels.dart';
 import '../../../theme/cycle_theme.dart';
@@ -81,38 +82,47 @@ class TodaySummaryCard extends StatelessWidget {
                 if (entry!.flow != null)
                   _SummaryChip(
                     icon: Icons.water_drop_rounded,
-                    label: flowLabels[entry!.flow!]!,
-                    color: CycleColors.phaseMenstrual,
+                    label: flowLabels[entry!.flow!] ?? entry!.flow!.name,
+                    color: CycleColors.adaptiveForPhase(
+                      context,
+                      CyclePhase.menstrual,
+                    ),
                   ),
                 if (entry!.energy != null)
                   _SummaryChip(
                     icon: Icons.bolt_rounded,
-                    label: energyLabels[entry!.energy!]!,
-                    color: CycleColors.secondary,
+                    label: energyLabels[entry!.energy!] ?? entry!.energy!.name,
+                    color: primary,
                   ),
                 for (final symptom in entry!.symptoms)
                   _SummaryChip(
                     icon: Icons.healing_rounded,
-                    label: symptomLabels[symptom]!,
+                    label: symptomLabels[symptom] ?? symptom.name,
                     color: primary,
                   ),
                 for (final mood in entry!.moods)
                   _SummaryChip(
                     icon: Icons.mood_rounded,
-                    label: moodLabels[mood]!,
+                    label: moodLabels[mood] ?? mood.name,
                     color: accent,
                   ),
                 if (entry!.cervicalMucus != null)
                   _SummaryChip(
                     icon: Icons.opacity_rounded,
                     label: cervicalMucusLabel(entry!.cervicalMucus!),
-                    color: CycleColors.phaseFollicular,
+                    color: CycleColors.adaptiveForPhase(
+                      context,
+                      CyclePhase.follicular,
+                    ),
                   ),
                 if (entry!.sexualActivity != null)
                   _SummaryChip(
                     icon: Icons.favorite_rounded,
                     label: sexualActivityLabel(entry!.sexualActivity!),
-                    color: CycleColors.phaseLuteal,
+                    color: CycleColors.adaptiveForPhase(
+                      context,
+                      CyclePhase.luteal,
+                    ),
                   ),
                 if (entry!.selfCareCompleted.isNotEmpty)
                   _SummaryChip(

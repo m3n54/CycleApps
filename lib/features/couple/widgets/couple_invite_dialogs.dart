@@ -7,15 +7,19 @@ import '../../../domain/app_error.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
 
+bool _isCreatingInvite = false;
+
 /// Membuat kode undangan baru dan menampilkannya pada dialog bersama.
 Future<void> showCreateInviteCodeDialog({
   required BuildContext context,
   required WidgetRef ref,
   required String profileId,
 }) async {
-  final user = ref.read(authStateProvider).valueOrNull;
+  if (_isCreatingInvite) return;
+  final user = ref.read(authStateProvider).unwrapPrevious().valueOrNull;
   if (user == null) return;
 
+  _isCreatingInvite = true;
   try {
     final code = await ref
         .read(profileRepositoryProvider)
@@ -39,52 +43,68 @@ Future<void> showCreateInviteCodeDialog({
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: CycleColors.adaptivePrimary(dialogCtx)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                decoration: BoxDecoration(
                   color: CycleColors.adaptivePrimary(dialogCtx)
-                      .withValues(alpha: 0.3),
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: CycleColors.adaptivePrimary(dialogCtx)
+                        .withValues(alpha: 0.3),
+                  ),
+                ),
+                child: SelectableText(
+                  code,
+                  style: Theme.of(dialogCtx).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                        color: CycleColors.adaptivePrimary(dialogCtx),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                 ),
               ),
-              child: SelectableText(
-                code,
-                style: Theme.of(dialogCtx).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                      color: CycleColors.adaptivePrimary(dialogCtx),
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+              const SizedBox(height: 12),
+              const Text(
+                'Bagikan kode $kInviteCodeLength karakter ini kepada pasanganmu. '
+                'Hanya berlaku sekali pakai selama 24 jam.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13),
               ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Bagikan kode $kInviteCodeLength karakter ini kepada pasanganmu. '
-              'Hanya berlaku sekali pakai selama 24 jam.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: code));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Kode undangan berhasil disalin!'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+            onPressed: () async {
+              try {
+                await Clipboard.setData(ClipboardData(text: code));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Kode undangan berhasil disalin!'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tidak dapat menyalin otomatis. Salin kode secara manual.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               }
-              Navigator.of(dialogCtx).pop();
+              if (dialogCtx.mounted) {
+                Navigator.of(dialogCtx).pop();
+              }
             },
             child: const Text('Salin'),
           ),
@@ -108,6 +128,8 @@ Future<void> showCreateInviteCodeDialog({
         behavior: SnackBarBehavior.floating,
       ),
     );
+  } finally {
+    _isCreatingInvite = false;
   }
 }
 
@@ -173,6 +195,9 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
           .read(profileRepositoryProvider)
           .joinWithCode(uid: user.uid, rawCode: code)
           .timeout(const Duration(seconds: 15));
+      ref.invalidate(activeProfileProvider);
+      ref.invalidate(dayEntriesProvider);
+      ref.invalidate(coupleInteractionsProvider);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop();
@@ -197,7 +222,8 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final hasExistingData =
-        (ref.watch(dayEntriesProvider).valueOrNull ?? const []).isNotEmpty;
+        (ref.watch(dayEntriesProvider).unwrapPrevious().valueOrNull ?? const [])
+            .isNotEmpty;
     final primary = CycleColors.adaptivePrimary(context);
 
     return PopScope(
@@ -227,68 +253,70 @@ class _JoinWithCodeDialogState extends ConsumerState<JoinWithCodeDialog> {
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Masukkan kode undangan dari pasangan Anda untuk menghubungkan akun.',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            if (hasExistingData) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.amber.withValues(alpha: 0.4),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Masukkan kode undangan dari pasangan Anda untuk menghubungkan akun.',
+                style: TextStyle(fontSize: 13, height: 1.4),
+              ),
+              if (hasExistingData) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: const Text(
+                    'Perhatian: bergabung akan mengalihkan profil aktif Anda ke profil pasangan.',
+                    style: TextStyle(fontSize: 12, height: 1.35),
                   ),
                 ),
-                child: const Text(
-                  'Perhatian: bergabung akan mengalihkan profil aktif Anda ke profil pasangan.',
-                  style: TextStyle(fontSize: 12, height: 1.35),
+              ],
+              const SizedBox(height: 16),
+              TextField(
+                key: widget.inputKey,
+                controller: _controller,
+                autofocus: true,
+                enabled: !_isSubmitting,
+                textCapitalization: TextCapitalization.characters,
+                textAlign: TextAlign.center,
+                maxLength: 12,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 4,
+                  color: primary,
                 ),
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: 'KODE',
+                  hintStyle: TextStyle(
+                    letterSpacing: 4,
+                    color: CycleColors.adaptiveSecondaryText(context),
+                  ),
+                  errorText: _errorText,
+                  filled: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onChanged: (_) {
+                  if (_errorText != null) {
+                    setState(() => _errorText = null);
+                  }
+                },
+                onSubmitted: (_) => _submit(),
               ),
             ],
-            const SizedBox(height: 16),
-            TextField(
-              key: widget.inputKey,
-              controller: _controller,
-              autofocus: true,
-              enabled: !_isSubmitting,
-              textCapitalization: TextCapitalization.characters,
-              textAlign: TextAlign.center,
-              maxLength: 12,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 4,
-                color: primary,
-              ),
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: 'KODE',
-                hintStyle: TextStyle(
-                  letterSpacing: 4,
-                  color: Colors.grey.withValues(alpha: 0.5),
-                ),
-                errorText: _errorText,
-                filled: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              onChanged: (_) {
-                if (_errorText != null) {
-                  setState(() => _errorText = null);
-                }
-              },
-              onSubmitted: (_) => _submit(),
-            ),
-          ],
+          ),
         ),
         actions: [
           TextButton(

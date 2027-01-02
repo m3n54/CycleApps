@@ -221,12 +221,15 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
     BuildContext context,
     CycleProfile profile,
   ) {
+    final interactionsAsync = ref.watch(coupleInteractionsProvider);
     final interactions =
-        ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
-    final user = ref.watch(authStateProvider).valueOrNull ??
+        interactionsAsync.unwrapPrevious().valueOrNull ??
+            const <CoupleInteraction>[];
+    final user = ref.watch(authStateProvider).unwrapPrevious().valueOrNull ??
         ref.read(authRepositoryProvider).currentUser;
 
-    if (widget.isVisible && user != null) {
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    if (widget.isVisible && isCurrentRoute && user != null) {
       final unreadIds = interactions
           .where((i) => !i.isRead && i.senderUid != user.uid)
           .map((i) => i.id)
@@ -242,98 +245,145 @@ class _CoupleSpaceScreenState extends ConsumerState<CoupleSpaceScreen> {
       ...CoupleCareCatalog.defaultReplyStickers,
       ...customReplyStickers,
     ];
+    final secondaryColor = CycleColors.adaptiveSecondaryText(context);
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LoveHeaderBadge(profile: profile),
-                const SizedBox(height: 14),
-                CareStickerTray(profile: profile),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Timeline Perhatian & Cinta 💌',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (interactions.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        '${interactions.length} pesan',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (interactions.isEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
-                alignment: Alignment.center,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              sliver: SliverToBoxAdapter(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('💌', style: TextStyle(fontSize: 36)),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Belum ada pesan perhatian manis',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Kirim stiker perhatian pertamamu di atas untuk si dia! 💕',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.withValues(alpha: 0.8),
-                      ),
+                    LoveHeaderBadge(profile: profile),
+                    const SizedBox(height: 14),
+                    CareStickerTray(profile: profile),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Timeline Perhatian & Cinta 💌',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (interactions.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '${interactions.length} pesan',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            sliver: SliverList.builder(
-              itemCount: interactions.length,
-              itemBuilder: (context, index) {
-                final interaction = interactions[index];
-                return LoveTimelineCard(
-                  key: ValueKey('interaction_${interaction.id}'),
-                  interaction: interaction,
-                  profile: profile,
-                  currentUid: user?.uid,
-                  replyStickers: allReplyStickers,
-                );
-              },
-            ),
-          ),
-      ],
+            if (interactionsAsync.isLoading && interactions.isEmpty)
+              const SliverPadding(
+                padding: EdgeInsets.symmetric(vertical: 36),
+                sliver: SliverToBoxAdapter(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              )
+            else if (interactionsAsync.hasError && interactions.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    alignment: Alignment.center,
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 32,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Gagal memuat timeline perhatian.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              ref.invalidate(coupleInteractionsProvider),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else if (interactions.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 36,
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      children: [
+                        const Text('💌', style: TextStyle(fontSize: 36)),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Belum ada pesan perhatian manis',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Kirim stiker perhatian pertamamu di atas untuk si dia! 💕',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: secondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: SliverList.builder(
+                  itemCount: interactions.length,
+                  itemBuilder: (context, index) {
+                    final interaction = interactions[index];
+                    return LoveTimelineCard(
+                      key: ValueKey('interaction_${interaction.id}'),
+                      interaction: interaction,
+                      profile: profile,
+                      currentUid: user?.uid,
+                      replyStickers: allReplyStickers,
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

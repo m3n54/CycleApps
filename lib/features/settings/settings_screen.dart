@@ -52,6 +52,8 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  static bool _isDisconnecting = false;
+
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -69,7 +71,7 @@ class SettingsScreen extends ConsumerWidget {
           FilledButton(
             key: const Key('confirmSignOutBtn'),
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
+              backgroundColor: CycleColors.destructiveButton,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -78,8 +80,17 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true) {
+    if (confirmed != true || !context.mounted) return;
+    try {
       await ref.read(authRepositoryProvider).signOut();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(appErrorMessage(e)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 
@@ -89,12 +100,15 @@ class SettingsScreen extends ConsumerWidget {
     CycleProfile profile,
     String uid,
   ) async {
+    if (_isDisconnecting) return;
     final isOwner = profile.isOwner(uid);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(isOwner ? 'Putuskan Akses Pasangan?' : 'Keluar dari Profil Pasangan?'),
+        title: Text(
+          isOwner ? 'Putuskan Akses Pasangan?' : 'Keluar dari Profil Pasangan?',
+        ),
         content: Text(
           isOwner
               ? 'Pasangan Anda tidak akan lagi bisa melihat atau mengirim catatan ke profil siklus ini.'
@@ -107,7 +121,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
+              backgroundColor: CycleColors.destructiveButton,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -118,6 +132,7 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
+    _isDisconnecting = true;
     try {
       final repo = ref.read(profileRepositoryProvider);
       if (isOwner) {
@@ -144,23 +159,27 @@ class SettingsScreen extends ConsumerWidget {
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
+    } finally {
+      _isDisconnecting = false;
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final profile = ref.watch(activeProfileProvider).valueOrNull;
-    final user = ref.watch(authStateProvider).valueOrNull;
+    final profile =
+        ref.watch(activeProfileProvider).unwrapPrevious().valueOrNull;
+    final user = ref.watch(authStateProvider).unwrapPrevious().valueOrNull;
     final themeMode = ref.watch(themeModeProvider);
     final updateInfo = ref.watch(
       appUpdateControllerProvider.select(
-        (s) => (s.phase, s.versionSubtitle, s.isBusy),
+        (s) => (s.phase, s.versionSubtitle, s.isBusy, s.releaseInfo != null),
       ),
     );
     final updatePhase = updateInfo.$1;
     final versionSubtitle = updateInfo.$2;
     final updateBusy = updateInfo.$3;
+    final hasApkRelease = updateInfo.$4;
 
     final String updateActionTitle;
     final String updateActionSubtitle;
@@ -169,9 +188,12 @@ class SettingsScreen extends ConsumerWidget {
       updateActionSubtitle =
           'Ada fitur baru! Ketuk untuk memperbarui tanpa instal ulang.';
     } else if (updatePhase == AppUpdatePhase.restartRequired) {
-      updateActionTitle = 'Pembaruan Siap Diterapkan';
-      updateActionSubtitle =
-          'Tutup dan buka kembali aplikasi untuk menikmati versi terbaru.';
+      updateActionTitle = hasApkRelease
+          ? 'Pasang Pembaruan'
+          : 'Pembaruan Siap Diterapkan';
+      updateActionSubtitle = hasApkRelease
+          ? 'Unduhan selesai. Ketuk untuk memasang versi terbaru sekarang.'
+          : 'Tutup dan buka kembali aplikasi untuk menikmati versi terbaru.';
     } else if (updatePhase == AppUpdatePhase.downloading) {
       updateActionTitle = 'Mengunduh Pembaruan...';
       updateActionSubtitle = 'Mohon tunggu sebentar...';
@@ -187,14 +209,18 @@ class SettingsScreen extends ConsumerWidget {
     final isOwner = user != null && profile != null && profile.isOwner(user.uid);
     final primary = CycleColors.adaptivePrimary(context);
     final accent = CycleColors.adaptiveAccent(context);
+    final secondaryText = CycleColors.adaptiveSecondaryText(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan & Profil')),
       body: SafeArea(
         child: ResponsiveBounds(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
             // Profile Card
             Card(
               child: Padding(
@@ -219,14 +245,20 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                             ),
                       title: Text(
-                        profile?.name ?? '-',
+                        profile == null
+                            ? '-'
+                            : (isOwner
+                                ? profile.name
+                                : (profile.partnerName.trim().isNotEmpty
+                                    ? profile.partnerName.trim()
+                                    : 'Pasangan')),
                         style: theme.textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
                         isOwner
                             ? 'Pemilik Profil • ${profile.memberUids.length} anggota'
-                            : 'Mode Pasangan • ${profile?.memberUids.length ?? 0} anggota',
+                            : 'Mode Pasangan • Terhubung dengan ${profile?.name ?? '-'}',
                       ),
                       trailing: profile != null
                           ? OutlinedButton.icon(
@@ -342,7 +374,7 @@ class SettingsScreen extends ConsumerWidget {
                                         fontSize: 13.5,
                                         color: profile.partnerName.isNotEmpty
                                             ? null
-                                            : Colors.grey,
+                                            : secondaryText,
                                       ),
                                     ),
                                   ],
@@ -403,7 +435,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (profile != null && isOwner) ...[
+                    if (profile != null && isOwner && !profile.hasPartner) ...[
                       const Divider(height: 1),
                       _SettingsTile(
                         leading: CircleAvatar(
@@ -541,8 +573,9 @@ class SettingsScreen extends ConsumerWidget {
                           ],
                           selected: {themeMode},
                           onSelectionChanged: (modes) {
-                            ref.read(themeModeProvider.notifier).state =
-                                modes.first;
+                            ref
+                                .read(themeModeProvider.notifier)
+                                .setThemeMode(modes.first);
                           },
                         ),
                       ),
@@ -553,7 +586,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // App Update & Version Card (Shorebird OTA)
+            // App Update & Version Card (In-App OTA)
             Card(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -610,7 +643,11 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   _SettingsTile(
                     leading: const Icon(Icons.email_outlined),
-                    title: Text(user?.email ?? ''),
+                    title: Text(
+                      (user?.email?.trim().isNotEmpty ?? false)
+                          ? user!.email!.trim()
+                          : '-',
+                    ),
                     subtitle: const Text('Email Akun'),
                   ),
                   const Divider(height: 1),
@@ -632,16 +669,18 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
 
-            const Padding(
-              padding: EdgeInsets.all(20),
+            Padding(
+              padding: const EdgeInsets.all(20),
               child: Text(
                 cycleDisclaimer,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: secondaryText),
               ),
             ),
           ],
         ),
+            ),
+          ),
         ),
       ),
     );

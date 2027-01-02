@@ -125,11 +125,11 @@ void main() {
     await openLog(tester, expectedEntries: 1);
 
     final heavyTile = tester.widget<SelectableTile>(
-      find.widgetWithText(SelectableTile, 'Deras'),
+      find.widgetWithText(SelectableTile, 'Berat'),
     );
     expect(heavyTile.selected, isTrue);
 
-    await tester.tap(find.text('Deras'));
+    await tester.tap(find.text('Berat'));
     await tester.pump();
     await tester.tap(find.text('Simpan Catatan'));
     await tester.pumpAndSettle();

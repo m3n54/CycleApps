@@ -115,6 +115,15 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
     ]).animate(_bounceController);
   }
 
+  bool _disableAnimations = false;
+  bool _isConfirmingDiscard = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
+  }
+
   @override
   void dispose() {
     _mascotNameController.dispose();
@@ -123,7 +132,7 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
   }
 
   void _triggerBounce() {
-    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    if (!mounted || _disableAnimations) return;
     _bounceController.forward(from: 0);
   }
 
@@ -139,18 +148,43 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
   }
 
   void _randomizeActive() {
-    _updateActiveConfig(_activeDraft.randomized(_random));
+    final previous = _activeDraft;
+    final gender = _activeGender;
+    _updateActiveConfig(previous.randomized(_random));
+    _showUndoSnackBar('Gaya avatar diacak ✨', () {
+      if (!mounted) return;
+      setState(() {
+        if (gender == AvatarGender.female) {
+          _femaleDraft = previous;
+        } else {
+          _maleDraft = previous;
+        }
+      });
+    });
   }
 
   void _resetActiveToPreset() {
-    final resetConfig = _activeGender == AvatarGender.female
+    final previous = _activeDraft;
+    final gender = _activeGender;
+    final resetConfig = gender == AvatarGender.female
         ? AvatarConfig.fromFemalePreset(
             MascotCharacter.fromStorageKey(_femaleDraft.basePreset),
           )
         : AvatarConfig.fromMalePreset(
             PartnerAvatar.fromStorageKey(_maleDraft.basePreset),
           );
+    if (resetConfig == previous) return;
     _updateActiveConfig(resetConfig);
+    _showUndoSnackBar('Avatar dikembalikan ke preset bawaan.', () {
+      if (!mounted) return;
+      setState(() {
+        if (gender == AvatarGender.female) {
+          _femaleDraft = previous;
+        } else {
+          _maleDraft = previous;
+        }
+      });
+    });
   }
 
   void _showSnackBar(String message) {
@@ -158,6 +192,21 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _showUndoSnackBar(String message, VoidCallback onUndo) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: onUndo,
+          ),
+        ),
+      );
   }
 
   void _twinOutfitColor() {
@@ -387,12 +436,17 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
     return PopScope(
       canPop: _allowPop || (!_hasChanges && !_isSaving),
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop || _isSaving) return;
-        final navigator = Navigator.of(context);
-        final discard = await _confirmDiscardChanges();
-        if (discard && mounted) {
-          setState(() => _allowPop = true);
-          navigator.pop();
+        if (didPop || _isSaving || _isConfirmingDiscard) return;
+        _isConfirmingDiscard = true;
+        try {
+          final navigator = Navigator.of(context);
+          final discard = await _confirmDiscardChanges();
+          if (discard && mounted) {
+            setState(() => _allowPop = true);
+            navigator.pop();
+          }
+        } finally {
+          _isConfirmingDiscard = false;
         }
       },
       child: Scaffold(
@@ -464,15 +518,20 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
           absorbing: _isSaving,
           child: SafeArea(
             top: false,
-            child: Column(
-              children: [
-                StudioPreviewStage(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final useTwoPane = constraints.maxWidth >= 600;
+                final compactStage = isKeyboardOpen ||
+                    (!useTwoPane && constraints.maxHeight < 520) ||
+                    (useTwoPane && constraints.maxHeight < 360);
+
+                final previewStage = StudioPreviewStage(
                   activeGender: _activeGender,
                   femaleDraft: _femaleDraft,
                   maleDraft: _maleDraft,
                   previewMood: _previewMood,
                   bounceScale: _bounceScale,
-                  compact: isKeyboardOpen,
+                  compact: compactStage,
                   onGenderChanged: (gender) {
                     if (_activeGender == gender) return;
                     setState(() => _activeGender = gender);
@@ -483,45 +542,70 @@ class _AvatarStudioScreenState extends ConsumerState<AvatarStudioScreen>
                     _triggerBounce();
                   },
                   onOpenTwinning: _openCoupleTwinningSheet,
-                ),
-                Expanded(
-                  child: StudioCategoryPanel(
-                    activeGender: _activeGender,
-                    activeCategory: _activeCategory,
-                    femaleDraft: _femaleDraft,
-                    maleDraft: _maleDraft,
-                    previewMood: _previewMood,
-                    partnerName: widget.profile.partnerName,
-                    mascotNameController: _mascotNameController,
-                    mascotVoiceStyle: _voiceStyle,
-                    onCategoryChanged: (category) {
-                      setState(() => _activeCategory = category);
-                    },
-                    onFemalePresetSelected: (character) {
-                      setState(() {
-                        _femaleDraft = AvatarConfig.fromFemalePreset(character);
-                      });
-                      _triggerBounce();
-                    },
-                    onMalePresetSelected: (partner) {
-                      setState(() {
-                        _maleDraft = AvatarConfig.fromMalePreset(partner);
-                      });
-                      _triggerBounce();
-                    },
-                    onUpdateActiveConfig: _updateActiveConfig,
-                    onMascotNameChanged: (value) {
-                      final nowDiff = value.trim() != _initialMascotName;
-                      if (nowDiff != _hadNameDiff) {
-                        setState(() => _hadNameDiff = nowDiff);
-                      }
-                    },
-                    onVoiceStyleChanged: (style) {
-                      setState(() => _voiceStyle = style);
-                    },
-                  ),
-                ),
-              ],
+                );
+
+                final categoryPanel = StudioCategoryPanel(
+                  activeGender: _activeGender,
+                  activeCategory: _activeCategory,
+                  femaleDraft: _femaleDraft,
+                  maleDraft: _maleDraft,
+                  previewMood: _previewMood,
+                  partnerName: widget.profile.partnerName,
+                  mascotNameController: _mascotNameController,
+                  mascotVoiceStyle: _voiceStyle,
+                  onCategoryChanged: (category) {
+                    setState(() => _activeCategory = category);
+                  },
+                  onFemalePresetSelected: (character) {
+                    setState(() {
+                      _femaleDraft = AvatarConfig.fromFemalePreset(character);
+                    });
+                    _triggerBounce();
+                  },
+                  onMalePresetSelected: (partner) {
+                    setState(() {
+                      _maleDraft = AvatarConfig.fromMalePreset(partner);
+                    });
+                    _triggerBounce();
+                  },
+                  onUpdateActiveConfig: _updateActiveConfig,
+                  onMascotNameChanged: (value) {
+                    final nowDiff = value.trim() != _initialMascotName;
+                    if (nowDiff != _hadNameDiff) {
+                      setState(() => _hadNameDiff = nowDiff);
+                    }
+                  },
+                  onVoiceStyleChanged: (style) {
+                    setState(() => _voiceStyle = style);
+                  },
+                );
+
+                if (useTwoPane) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: constraints.maxWidth >= 900 ? 340 : 280,
+                        child: SingleChildScrollView(child: previewStage),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        color: isDark
+                            ? CycleColors.borderDark
+                            : CycleColors.borderLight,
+                      ),
+                      Expanded(child: categoryPanel),
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: [
+                    previewStage,
+                    Expanded(child: categoryPanel),
+                  ],
+                );
+              },
             ),
           ),
         ),

@@ -23,62 +23,64 @@ class CycleLogo extends StatelessWidget {
         ? BorderRadius.circular(size * 0.28)
         : BorderRadius.circular(size / 2);
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF6D28D9), // Royal Amethyst
-            Color(0xFF7C3AED), // Vivid Violet
-            Color(0xFFBE185D), // Deep Rose-Berry
-            Color(0xFFF43F5E), // Hot Strawberry
-          ],
-          stops: [0.0, 0.32, 0.72, 1.0],
-        ),
-        boxShadow: showGlow
-            ? [
-                BoxShadow(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.30),
-                  blurRadius: size * 0.35,
-                  offset: Offset(-size * 0.05, size * 0.12),
+    return RepaintBoundary(
+      child: ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF6D28D9), // Royal Amethyst
+                Color(0xFF7C3AED), // Vivid Violet
+                Color(0xFFBE185D), // Deep Rose-Berry
+                Color(0xFFF43F5E), // Hot Strawberry
+              ],
+              stops: [0.0, 0.32, 0.72, 1.0],
+            ),
+            boxShadow: showGlow
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.30),
+                      blurRadius: size * 0.35,
+                      offset: Offset(-size * 0.05, size * 0.12),
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFFF43F5E).withValues(alpha: 0.35),
+                      blurRadius: size * 0.40,
+                      offset: Offset(size * 0.06, size * 0.14),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Inner translucent rim (Glassmorphic highlight)
+              Container(
+                margin: EdgeInsets.all(size * 0.04),
+                decoration: BoxDecoration(
+                  borderRadius: isSquircle
+                      ? BorderRadius.circular(size * 0.24)
+                      : BorderRadius.circular(size / 2),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.28),
+                    width: size * 0.025,
+                  ),
                 ),
-                BoxShadow(
-                  color: const Color(0xFFF43F5E).withValues(alpha: 0.35),
-                  blurRadius: size * 0.40,
-                  offset: Offset(size * 0.06, size * 0.14),
-                ),
-              ]
-            : null,
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Inner translucent rim (Glassmorphic highlight)
-          Container(
-            margin: EdgeInsets.all(size * 0.04),
-            decoration: BoxDecoration(
-              borderRadius: isSquircle
-                  ? BorderRadius.circular(size * 0.24)
-                  : BorderRadius.circular(size / 2),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.28),
-                width: size * 0.025,
               ),
-            ),
-          ),
 
-          // Custom Vector Emblem (Twin Ribbon Heart & Moon)
-          RepaintBoundary(
-            child: CustomPaint(
-              size: Size(size * 0.72, size * 0.72),
-              painter: const _TwinRibbonPainter(),
-            ),
+              // Custom Vector Emblem (Twin Ribbon Heart & Moon)
+              CustomPaint(
+                size: Size(size * 0.72, size * 0.72),
+                painter: const _TwinRibbonPainter(),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -89,16 +91,23 @@ class _TwinRibbonPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || !size.isFinite) return;
+
     final cx = size.width / 2.0;
     final cy = size.height / 2.0 + (size.height * 0.03);
     final s = size.width * 0.48;
 
-    // 1. Bayangan halus pita (Soft ambient shadow)
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.22)
+    // 1. Bayangan halus pita (double soft alpha stroke — bebas MaskFilter.blur untuk Impeller)
+    final outerShadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.10)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      ..strokeWidth = size.width * 0.19;
+    final innerShadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = size.width * 0.135;
 
     // 2. Ribbon 2: Pita Pasangan Merangkul (Right Heart Lobe - Rose Peach Glow)
     final partnerPaint = Paint()
@@ -180,9 +189,10 @@ class _TwinRibbonPainter extends CustomPainter {
     // Draw Shadows
     canvas.save();
     canvas.translate(0, size.height * 0.035);
-    shadowPaint.strokeWidth = size.width * 0.13;
-    canvas.drawPath(partnerPath, shadowPaint);
-    canvas.drawPath(moonPath, shadowPaint);
+    canvas.drawPath(partnerPath, outerShadowPaint);
+    canvas.drawPath(moonPath, outerShadowPaint);
+    canvas.drawPath(partnerPath, innerShadowPaint);
+    canvas.drawPath(moonPath, innerShadowPaint);
     canvas.restore();
 
     // Draw Ribbons

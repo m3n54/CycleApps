@@ -25,7 +25,7 @@ void main() {
     expect(authErrorMessage(FirebaseAuthException(code: 'email-already-in-use')),
         'Email sudah terdaftar. Silakan masuk.');
     expect(authErrorMessage(FirebaseAuthException(code: 'weak-password')),
-        'Password minimal 6 karakter.');
+        'Password minimal 8 karakter.');
     expect(authErrorMessage(FirebaseAuthException(code: 'network-request-failed')),
         'Tidak ada koneksi internet.');
     expect(authErrorMessage(Exception('x')), 'Terjadi kesalahan. Coba lagi.');

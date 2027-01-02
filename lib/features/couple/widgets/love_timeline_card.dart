@@ -226,7 +226,7 @@ class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
                       _formatTime(interaction.createdAt, now),
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.withValues(alpha: 0.8),
+                        color: CycleColors.adaptiveSecondaryText(context),
                       ),
                     ),
                   ],
@@ -236,19 +236,24 @@ class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
+                    color: CycleColors.adaptiveSuccess(context)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.done_all_rounded, size: 12, color: Colors.green),
-                      SizedBox(width: 3),
+                      Icon(
+                        Icons.done_all_rounded,
+                        size: 12,
+                        color: CycleColors.adaptiveSuccess(context),
+                      ),
+                      const SizedBox(width: 3),
                       Text(
                         'Dibaca',
                         style: TextStyle(
                           fontSize: 10,
-                          color: Colors.green,
+                          color: CycleColors.adaptiveSuccess(context),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -341,23 +346,32 @@ class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
                         color: primary,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Balasan Manis:',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: primary,
-                        ),
-                      ),
-                      const Spacer(),
-                      if (interaction.repliedAt != null)
-                        Text(
-                          _formatTime(interaction.repliedAt!, now),
+                      Expanded(
+                        child: Text(
+                          'Balasan Manis:',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey.withValues(alpha: 0.8),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
                           ),
                         ),
+                      ),
+                      if (interaction.repliedAt != null) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _formatTime(interaction.repliedAt!, now),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: CycleColors.adaptiveSecondaryText(context),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -382,7 +396,7 @@ class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
                 ],
               ),
             ),
-          ] else if (!isMe) ...[
+          ] else if (resolvedUid != null && !isMe) ...[
             // 1-tap quick reply chip row if recipient hasn't replied yet
             const SizedBox(height: 12),
             Text(
@@ -394,83 +408,94 @@ class _LoveTimelineCardState extends ConsumerState<LoveTimelineCard> {
               ),
             ),
             const SizedBox(height: 6),
-            SizedBox(
-              height: 38,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: allReplyStickers.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final replySticker = allReplyStickers[index];
-                  final isCustom = !replySticker.id.startsWith('default_');
-                  if (isCustom) {
-                    return GestureDetector(
-                      key: Key('reply_chip_${replySticker.id}'),
-                      onLongPress: () =>
-                          _confirmDeleteReplySticker(context, ref, replySticker),
-                      child: InputChip(
-                        avatar: Text(
-                          replySticker.emoji,
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        label: Text(
-                          replySticker.text,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var index = 0; index < allReplyStickers.length; index++) ...[
+                    if (index > 0) const SizedBox(width: 6),
+                    Builder(
+                      builder: (_) {
+                        final replySticker = allReplyStickers[index];
+                        final isCustom = !replySticker.id.startsWith('default_');
+                        if (isCustom) {
+                          return GestureDetector(
+                            key: Key('reply_chip_${replySticker.id}'),
+                            onLongPress: _isReplying
+                                ? null
+                                : () => _confirmDeleteReplySticker(
+                                      context,
+                                      ref,
+                                      replySticker,
+                                    ),
+                            child: InputChip(
+                              avatar: Text(
+                                replySticker.emoji,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              label: Text(
+                                replySticker.text,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              backgroundColor: isDark
+                                  ? CycleColors.primary.withValues(alpha: 0.12)
+                                  : CycleColors.primary.withValues(alpha: 0.06),
+                              side: BorderSide(
+                                color: CycleColors.primary.withValues(alpha: 0.2),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              onPressed: _isReplying
+                                  ? null
+                                  : () => _handleReply(context, ref, replySticker),
+                              onDeleted: _isReplying
+                                  ? null
+                                  : () => _confirmDeleteReplySticker(
+                                        context,
+                                        ref,
+                                        replySticker,
+                                      ),
+                              deleteIcon: const Icon(Icons.close_rounded, size: 14),
+                              deleteButtonTooltipMessage: 'Hapus stiker balasan',
+                            ),
+                          );
+                        }
+                        return ActionChip(
+                          key: Key('reply_chip_${replySticker.id}'),
+                          avatar: Text(
+                            replySticker.emoji,
+                            style: const TextStyle(fontSize: 14),
                           ),
-                        ),
-                        backgroundColor: isDark
-                            ? CycleColors.primary.withValues(alpha: 0.12)
-                            : CycleColors.primary.withValues(alpha: 0.06),
-                        side: BorderSide(
-                          color: CycleColors.primary.withValues(alpha: 0.2),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        onPressed: _isReplying
-                            ? null
-                            : () => _handleReply(context, ref, replySticker),
-                        onDeleted: () => _confirmDeleteReplySticker(
-                          context,
-                          ref,
-                          replySticker,
-                        ),
-                        deleteIcon: const Icon(Icons.close_rounded, size: 14),
-                        deleteButtonTooltipMessage: 'Hapus stiker balasan',
-                      ),
-                    );
-                  }
-                  return ActionChip(
-                    key: Key('reply_chip_${replySticker.id}'),
-                    avatar: Text(
-                      replySticker.emoji,
-                      style: const TextStyle(fontSize: 14),
+                          label: Text(
+                            replySticker.text,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          backgroundColor: isDark
+                              ? CycleColors.primary.withValues(alpha: 0.12)
+                              : CycleColors.primary.withValues(alpha: 0.06),
+                          side: BorderSide(
+                            color: CycleColors.primary.withValues(alpha: 0.2),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          onPressed: _isReplying
+                              ? null
+                              : () => _handleReply(context, ref, replySticker),
+                        );
+                      },
                     ),
-                    label: Text(
-                      replySticker.text,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    backgroundColor: isDark
-                        ? CycleColors.primary.withValues(alpha: 0.12)
-                        : CycleColors.primary.withValues(alpha: 0.06),
-                    side: BorderSide(
-                      color: CycleColors.primary.withValues(alpha: 0.2),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    onPressed: _isReplying
-                        ? null
-                        : () => _handleReply(context, ref, replySticker),
-                  );
-                },
+                  ],
+                ],
               ),
             ),
           ],

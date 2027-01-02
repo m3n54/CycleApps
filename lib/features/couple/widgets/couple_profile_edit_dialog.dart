@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/app_error.dart';
+import '../../../domain/avatar_config.dart';
 import '../../../domain/cycle_profile.dart';
 import '../../../state/providers.dart';
 import '../../../theme/cycle_theme.dart';
@@ -17,12 +18,17 @@ class CoupleProfileEditDialog extends ConsumerStatefulWidget {
   final CycleProfile profile;
 
   static Future<void> show(BuildContext context, CycleProfile profile) async {
-    final studioProfile = await showDialog<CycleProfile?>(
+    final studioTarget =
+        await showDialog<({CycleProfile profile, AvatarGender initialGender})?>(
       context: context,
       builder: (_) => CoupleProfileEditDialog(profile: profile),
     );
-    if (studioProfile != null && context.mounted) {
-      await AvatarStudioScreen.open(context, profile: studioProfile);
+    if (studioTarget != null && context.mounted) {
+      await AvatarStudioScreen.open(
+        context,
+        profile: studioTarget.profile,
+        initialGender: studioTarget.initialGender,
+      );
     }
   }
 
@@ -37,6 +43,7 @@ class _CoupleProfileEditDialogState
   late final TextEditingController _cowokNameController;
   DateTime? _selectedDate;
   bool _isSaving = false;
+  String? _nameError;
 
   @override
   void initState() {
@@ -55,21 +62,26 @@ class _CoupleProfileEditDialogState
   }
 
   Future<void> _save() async {
+    final uid = ref.read(authStateProvider).unwrapPrevious().valueOrNull?.uid;
+    final isOwner = widget.profile.isOwner(uid);
     final cewekName = _cewekNameController.text.trim();
     final cowokName = _cowokNameController.text.trim();
 
-    if (cewekName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nama pasangan cewek tidak boleh kosong.')),
-      );
+    if (isOwner && cewekName.isEmpty) {
+      setState(() {
+        _nameError = 'Nama pemilik siklus tidak boleh kosong.';
+      });
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _nameError = null;
+    });
     try {
       await ref.read(profileRepositoryProvider).updateCoupleMetadata(
             profileId: widget.profile.id,
-            name: cewekName,
+            name: isOwner ? cewekName : null,
             partnerName: cowokName,
             anniversaryDate: _selectedDate,
           );
@@ -102,8 +114,9 @@ class _CoupleProfileEditDialogState
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
-    final user = ref.watch(authStateProvider).valueOrNull;
+    final user = ref.watch(authStateProvider).unwrapPrevious().valueOrNull;
     final isOwner = widget.profile.isOwner(user?.uid);
+    final secondaryText = CycleColors.adaptiveSecondaryText(context);
 
     final formattedDate = _selectedDate != null
         ? '${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year}'
@@ -155,10 +168,22 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('profileNameInput'),
               controller: _cewekNameController,
+              enabled: isOwner && !_isSaving,
+              readOnly: !isOwner,
               maxLength: 80,
+              onChanged: (_) {
+                if (_nameError != null) {
+                  setState(() => _nameError = null);
+                }
+              },
               decoration: InputDecoration(
                 counterText: '',
                 hintText: 'Misal: Nata',
+                errorText: _nameError,
+                helperText: isOwner
+                    ? null
+                    : 'Hanya pemilik siklus yang dapat mengubah nama ini.',
+                helperMaxLines: 2,
                 prefixIcon: Icon(Icons.face_3_rounded, color: CycleColors.adaptivePrimary(context), size: 18),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -185,6 +210,7 @@ class _CoupleProfileEditDialogState
             TextField(
               key: const Key('partnerNameInput'),
               controller: _cowokNameController,
+              enabled: !_isSaving,
               maxLength: 80,
               decoration: InputDecoration(
                 counterText: '',
@@ -204,26 +230,30 @@ class _CoupleProfileEditDialogState
             const SizedBox(height: 6),
             InkWell(
               key: const Key('pickAnniversaryDateBtn'),
-              onTap: () async {
-                final firstDate = DateTime(1970);
-                final rawInitial = _selectedDate ?? today;
-                final initialDate = rawInitial.isBefore(firstDate)
-                    ? firstDate
-                    : (rawInitial.isAfter(today) ? today : rawInitial);
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: initialDate,
-                  firstDate: firstDate,
-                  lastDate: today,
-                );
-                if (!mounted || picked == null) return;
-                setState(() => _selectedDate = picked);
-              },
+              onTap: _isSaving
+                  ? null
+                  : () async {
+                      final firstDate = DateTime(1970);
+                      final rawInitial = _selectedDate ?? today;
+                      final initialDate = rawInitial.isBefore(firstDate)
+                          ? firstDate
+                          : (rawInitial.isAfter(today) ? today : rawInitial);
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: initialDate,
+                        firstDate: firstDate,
+                        lastDate: today,
+                      );
+                      if (!mounted || picked == null) return;
+                      setState(() => _selectedDate = picked);
+                    },
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: secondaryText.withValues(alpha: 0.4),
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -239,11 +269,11 @@ class _CoupleProfileEditDialogState
                         formattedDate,
                         style: TextStyle(
                           fontSize: 14,
-                          color: _selectedDate != null ? null : Colors.grey,
+                          color: _selectedDate != null ? null : secondaryText,
                         ),
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                    Icon(Icons.arrow_drop_down, color: secondaryText),
                   ],
                 ),
               ),
@@ -251,7 +281,7 @@ class _CoupleProfileEditDialogState
             const SizedBox(height: 14),
 
             // Shortcut ke Avatar Studio
-            _buildAvatarStudioShortcut(context),
+            _buildAvatarStudioShortcut(context, isOwner: isOwner),
           ],
         ),
       ),
@@ -281,7 +311,10 @@ class _CoupleProfileEditDialogState
     );
   }
 
-  Widget _buildAvatarStudioShortcut(BuildContext context) {
+  Widget _buildAvatarStudioShortcut(
+    BuildContext context, {
+    required bool isOwner,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primary = CycleColors.adaptivePrimary(context);
@@ -295,8 +328,15 @@ class _CoupleProfileEditDialogState
             ? null
             : () {
                 final latest =
-                    ref.read(activeProfileProvider).valueOrNull ?? widget.profile;
-                Navigator.of(context).pop<CycleProfile?>(latest);
+                    ref.read(activeProfileProvider).unwrapPrevious().valueOrNull ??
+                        widget.profile;
+                Navigator.of(context).pop(
+                  (
+                    profile: latest,
+                    initialGender:
+                        isOwner ? AvatarGender.female : AvatarGender.male,
+                  ),
+                );
               },
         borderRadius: BorderRadius.circular(14),
         child: Container(

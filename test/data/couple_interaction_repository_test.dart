@@ -70,9 +70,9 @@ void main() {
 
     await repo.addCustomSticker(profileId: 'p1', sticker: sticker);
     var profileDoc = await db.doc('profiles/p1').get();
-    var list = profileDoc.data()?['customStickers'] as List?;
+    var list = profileDoc.data()?['customStickers'] as List<dynamic>?;
     expect(list?.length, 1);
-    expect(list?.first['id'], 's_custom_1');
+    expect((list?.first as Map<String, dynamic>?)?['id'], 's_custom_1');
 
     await repo.deleteCustomSticker(profileId: 'p1', stickerId: 's_custom_1');
     profileDoc = await db.doc('profiles/p1').get();

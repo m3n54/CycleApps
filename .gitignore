@@ -41,9 +41,12 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Firebase / Secrets
+# Firebase / Secrets / Signing
 **/google-services.json
 **/firebase_options.dart.bak
+**/key.properties
+*.jks
+*.keystore
 firestore-tests/node_modules/
 
 # Local Environment

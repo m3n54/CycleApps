@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 import 'package:siklus/data/app_updater_service.dart';
 import 'package:siklus/domain/cycle_profile.dart';
 import 'package:siklus/domain/day_entry.dart';
@@ -18,6 +17,8 @@ class FakeAppUpdaterService implements AppUpdaterService {
     this.nextPatch,
     this.releaseInfo,
     this.status = UpdateStatus.upToDate,
+    this.versionName = kAppVersion,
+    this.versionCode = kAppVersionCode,
   });
 
   bool available;
@@ -25,6 +26,8 @@ class FakeAppUpdaterService implements AppUpdaterService {
   int? nextPatch;
   AppReleaseInfo? releaseInfo;
   UpdateStatus status;
+  String versionName;
+  int versionCode;
   int downloadCalls = 0;
 
   @override
@@ -32,6 +35,9 @@ class FakeAppUpdaterService implements AppUpdaterService {
 
   @override
   AppReleaseInfo? get latestReleaseInfo => releaseInfo;
+
+  @override
+  Future<String> readCurrentVersion() async => versionName;
 
   @override
   Future<int?> readCurrentPatchNumber() async => currentPatch;
@@ -141,6 +147,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Cek Pembaruan Aplikasi'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Versi Aplikasi Siklus'), findsOneWidget);
       expect(
         find.text('Versi $kAppVersion • Patch #3 (Auto-Update Aktif)'),
@@ -148,8 +161,6 @@ void main() {
       );
       expect(find.text('Cek Pembaruan Aplikasi'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Cek Pembaruan Aplikasi'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Cek Pembaruan Aplikasi'));
       await tester.pumpAndSettle();
 

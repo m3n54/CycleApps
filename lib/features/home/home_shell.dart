@@ -25,11 +25,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final unreadCount = ref.watch(unreadCoupleInteractionsCountProvider);
 
     final Widget coupleIcon = unreadCount > 0
-        ? const Badge(child: Icon(Icons.favorite_border_rounded))
+        ? Badge.count(
+            count: unreadCount,
+            child: const Icon(Icons.favorite_border_rounded),
+          )
         : const Icon(Icons.favorite_border_rounded);
 
     final Widget coupleSelectedIcon = unreadCount > 0
-        ? Badge(
+        ? Badge.count(
+            count: unreadCount,
             child: Icon(Icons.favorite_rounded, color: primary),
           )
         : Icon(Icons.favorite_rounded, color: primary);

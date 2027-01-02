@@ -168,6 +168,10 @@ class CycleMascotAdvisor {
       if (todayEntry.flow != null ||
           todayEntry.symptoms.contains(Symptom.cramps) ||
           todayEntry.symptoms.contains(Symptom.backache) ||
+          todayEntry.symptoms.contains(Symptom.headache) ||
+          todayEntry.symptoms.contains(Symptom.nausea) ||
+          todayEntry.symptoms.contains(Symptom.bloating) ||
+          todayEntry.symptoms.contains(Symptom.breastTenderness) ||
           todayEntry.energy == Energy.low) {
         return MascotMoodState.comfyRest;
       }
@@ -293,7 +297,7 @@ class CycleMascotAdvisor {
         ];
       case MascotMoodState.cravingPouty:
         return [
-          '$prefix Lagi pengen yang manis-manis atau tiba-tiba baper? Wajar banget kok, sini peluk! 🍫',
+          '$prefix Lagi pengen yang manis-manis atau tiba-tiba baper? Wajar banget kok, sini peluk dari $mascotName! 🍫',
           '$prefix Kalau lagi capek atau sensitif, langsung kirim stiker kode ke pasanganmu yaa 🥺',
           '$prefix Tarik napas pelan-pelan... kamu berhak istirahat & dimanja hari ini 🤍',
         ];

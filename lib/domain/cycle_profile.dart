@@ -4,6 +4,7 @@ import 'avatar_config.dart';
 import 'couple_care.dart';
 import 'couple_interaction.dart';
 import 'cycle_mascot.dart';
+import 'date_key.dart';
 import 'day_entry.dart';
 
 class CycleProfile {
@@ -109,7 +110,7 @@ class CycleProfile {
     final rawStickers = map['customStickers'];
     final customStickers = rawStickers is List
         ? rawStickers
-            .whereType<Map>()
+            .whereType<Map<Object?, Object?>>()
             .map((e) => CustomCoupleSticker.fromMap(Map<String, dynamic>.from(e)))
             .toList()
         : const <CustomCoupleSticker>[];
@@ -122,9 +123,10 @@ class CycleProfile {
     DateTime? parsedAnniversary;
     final rawAnniversary = map['anniversaryDate'];
     if (rawAnniversary is String && rawAnniversary.isNotEmpty) {
-      parsedAnniversary = DateTime.tryParse(rawAnniversary);
+      parsedAnniversary = tryParseDateKey(rawAnniversary) ??
+          DateTime.tryParse(rawAnniversary)?.toLocal();
     } else if (rawAnniversary is DateTime) {
-      parsedAnniversary = rawAnniversary;
+      parsedAnniversary = rawAnniversary.toLocal();
     } else if (rawAnniversary != null) {
       try {
         final dynamic dt = (rawAnniversary as dynamic).toDate();

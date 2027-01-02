@@ -131,13 +131,23 @@ class _MissionTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+    return Semantics(
+      toggled: isCompleted,
+      button: true,
+      enabled: onTap != null,
+      label: '${mission.title}, ${mission.subtitle}',
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: onTap == null ? 0.55 : 1.0,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: isCompleted
@@ -194,6 +204,8 @@ class _MissionTile extends StatelessWidget {
                 size: 22,
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),

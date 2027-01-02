@@ -103,29 +103,26 @@ class StudioPreviewStage extends StatelessWidget {
           ),
           if (!compact && activeGender == AvatarGender.female) ...[
             const SizedBox(height: 8),
-            SizedBox(
-              height: 44,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < MascotMoodState.values.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      _MoodPreviewChip(
-                        mood: MascotMoodState.values[i],
-                        label: _moodLabels[MascotMoodState.values[i]] ??
-                            MascotMoodState.values[i].statusLabel,
-                        selected: previewMood == MascotMoodState.values[i],
-                        primary: primary,
-                        surface: surface,
-                        border: border,
-                        isDark: isDark,
-                        onTap: () => onMoodChanged(MascotMoodState.values[i]),
-                      ),
-                    ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < MascotMoodState.values.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    _MoodPreviewChip(
+                      mood: MascotMoodState.values[i],
+                      label: _moodLabels[MascotMoodState.values[i]] ??
+                          MascotMoodState.values[i].statusLabel,
+                      selected: previewMood == MascotMoodState.values[i],
+                      primary: primary,
+                      surface: surface,
+                      border: border,
+                      isDark: isDark,
+                      onTap: () => onMoodChanged(MascotMoodState.values[i]),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ],
@@ -228,17 +225,22 @@ class _GenderSegmentButton extends StatelessWidget {
         ? (isDark ? const Color(0xFF160F1A) : Colors.white)
         : (isDark ? const Color(0xFFE2D8EA) : const Color(0xFF475569));
 
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+
     return Semantics(
       selected: selected,
       button: true,
       label: label,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
@@ -297,11 +299,15 @@ class _MoodPreviewChip extends StatelessWidget {
     final textColor = selected
         ? (isDark ? const Color(0xFFFBCFE8) : primary)
         : (isDark ? const Color(0xFFE2D8EA) : const Color(0xFF334155));
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
 
     return Semantics(
       selected: selected,
       button: true,
       label: 'Pratinjau suasana $label',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -309,7 +315,7 @@ class _MoodPreviewChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -365,70 +371,75 @@ class _CoupleTwinningPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('coupleTwinningBtn'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: accent.withValues(alpha: isDark ? 0.55 : 0.35),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+    return Semantics(
+      button: true,
+      label: 'Couple Twinning',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('coupleTwinningBtn'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: accent.withValues(alpha: isDark ? 0.55 : 0.35),
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 38,
-                height: 22,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    ClayAvatarView(
-                      config: femaleDraft,
-                      size: 22,
-                      showRing: true,
-                    ),
-                    Positioned(
-                      left: 16,
-                      child: ClayAvatarView(
-                        config: maleDraft,
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 38,
+                  height: 22,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClayAvatarView(
+                        config: femaleDraft,
                         size: 22,
                         showRing: true,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'Couple Twinning 💕',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
+                      Positioned(
+                        left: 16,
+                        child: ClayAvatarView(
+                          config: maleDraft,
+                          size: 22,
+                          showRing: true,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right_rounded, size: 18, color: accent),
-            ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Couple Twinning 💕',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 18, color: accent),
+              ],
+            ),
           ),
         ),
       ),

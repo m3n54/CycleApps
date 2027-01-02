@@ -30,7 +30,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _create() async {
-    final user = ref.read(authStateProvider).valueOrNull;
+    if (_busy) return;
+    final user = ref.read(authStateProvider).unwrapPrevious().valueOrNull;
     if (user == null) return;
     if (_name.text.trim().isEmpty) {
       _snack('Isi nama profil.');
@@ -38,7 +39,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     setState(() => _busy = true);
     try {
-      await ref.read(profileRepositoryProvider).createProfile(uid: user.uid, name: _name.text);
+      await ref
+          .read(profileRepositoryProvider)
+          .createProfile(uid: user.uid, name: _name.text)
+          .timeout(const Duration(seconds: 15));
+      ref.invalidate(activeProfileProvider);
+      ref.invalidate(dayEntriesProvider);
+      ref.invalidate(coupleInteractionsProvider);
     } catch (e) {
       if (mounted) {
         _snack(
@@ -54,11 +61,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _join() async {
-    final user = ref.read(authStateProvider).valueOrNull;
+    if (_busy) return;
+    final user = ref.read(authStateProvider).unwrapPrevious().valueOrNull;
     if (user == null) return;
+    if (_code.text.trim().isEmpty) {
+      _snack('Masukkan kode undangan terlebih dahulu.');
+      return;
+    }
     setState(() => _busy = true);
     try {
-      await ref.read(profileRepositoryProvider).joinWithCode(uid: user.uid, rawCode: _code.text);
+      await ref
+          .read(profileRepositoryProvider)
+          .joinWithCode(uid: user.uid, rawCode: _code.text)
+          .timeout(const Duration(seconds: 15));
+      // P1-1: Paksa re-subscribe stream profil setelah bergabung agar partner
+      // yang sebelumnya dihapus dan bergabung ulang ke profil yang sama tidak
+      // terjebak permanen di OnboardingScreen akibat nilai activeProfileId sama.
+      ref.invalidate(activeProfileProvider);
+      ref.invalidate(dayEntriesProvider);
+      ref.invalidate(coupleInteractionsProvider);
     } on JoinException catch (e) {
       if (mounted) _snack(e.message);
     } catch (e) {
@@ -70,6 +91,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+    } catch (e) {
+      if (mounted) _snack(appErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -140,7 +173,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              Icons.calendar_today_rounded,
+                              Icons.calendar_month_rounded,
                               color: primary,
                               size: 20,
                             ),
@@ -159,9 +192,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Lacak menstruasi, masa subur, mood & gejala harian',
+                                  'Buat profil pribadi & undang pasangan kapan saja',
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.68),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -174,15 +208,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       TextField(
                         key: const Key('profileName'),
                         controller: _name,
+                        enabled: !_busy,
                         maxLength: 80,
                         decoration: InputDecoration(
                           counterText: '',
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           labelText: 'Nama Anda',
-                          prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
+                          prefixIcon: const Icon(
+                            Icons.person_outline_rounded,
+                            size: 20,
+                          ),
                           filled: true,
-                          fillColor: isDark ? CycleColors.backgroundDark : CycleColors.backgroundLight,
+                          fillColor: isDark
+                              ? CycleColors.backgroundDark
+                              : CycleColors.backgroundLight,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide: BorderSide(color: borderColor),
@@ -199,32 +242,48 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 12),
                       Container(
-                        height: 44,
+                        constraints: const BoxConstraints(minHeight: 46),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
                           gradient: _busy
                               ? null
                               : const LinearGradient(
-                                  colors: [CycleColors.primary, CycleColors.secondary],
+                                  colors: [
+                                    CycleColors.primary,
+                                    Color(0xFFDB2777),
+                                  ],
                                 ),
                         ),
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: _busy ? theme.disabledColor : Colors.transparent,
+                            minimumSize: const Size.fromHeight(46),
+                            backgroundColor: _busy
+                                ? theme.disabledColor
+                                : Colors.transparent,
+                            foregroundColor: Colors.white,
                             shadowColor: Colors.transparent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           onPressed: _busy ? null : _create,
-                          child: const Text(
-                            'Buat Profil & Mulai',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
+                          child: _busy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  'Buat Profil & Mulai',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
@@ -280,7 +339,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 Text(
                                   'Pantau siklus pasangan secara real-time dengan kode undangan',
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.68),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -293,14 +353,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       TextField(
                         key: const Key('inviteCode'),
                         controller: _code,
+                        enabled: !_busy,
+                        maxLength: 12,
                         textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
+                          counterText: '',
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           labelText: 'Kode Undangan',
-                          prefixIcon: const Icon(Icons.vpn_key_outlined, size: 20),
+                          prefixIcon: const Icon(
+                            Icons.vpn_key_outlined,
+                            size: 20,
+                          ),
                           filled: true,
-                          fillColor: isDark ? CycleColors.backgroundDark : CycleColors.backgroundLight,
+                          fillColor: isDark
+                              ? CycleColors.backgroundDark
+                              : CycleColors.backgroundLight,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide: BorderSide(color: borderColor),
@@ -316,10 +387,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 44,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 46),
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
                             side: BorderSide(color: accent, width: 1.5),
                             foregroundColor: accent,
                             shape: RoundedRectangleBorder(
@@ -327,13 +399,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             ),
                           ),
                           onPressed: _busy ? null : _join,
-                          child: const Text(
-                            'Gabung',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: _busy
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: accent,
+                                  ),
+                                )
+                              : const Text(
+                                  'Gabung',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                         ),
                       ),
                     ],
@@ -342,9 +423,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 const SizedBox(height: 12),
                 TextButton.icon(
                   key: const Key('onboardingSignOutBtn'),
-                  onPressed: _busy
-                      ? null
-                      : () => ref.read(authRepositoryProvider).signOut(),
+                  onPressed: _busy ? null : _signOut,
                   icon: Icon(
                     Icons.logout_rounded,
                     size: 18,

@@ -92,12 +92,15 @@ class _PhaseGuideCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
+    return Semantics(
+      button: true,
+      expanded: isExpanded,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: isDark ? CycleColors.surfaceDark : CycleColors.surfaceLight,
@@ -217,6 +220,7 @@ class _PhaseGuideCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

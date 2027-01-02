@@ -26,16 +26,29 @@ class ResponsiveBounds extends StatelessWidget {
         builder: (context, constraints) {
           if (constraints.maxWidth > 0 && constraints.maxWidth < minWidth) {
             final scale = minWidth / constraints.maxWidth;
-            final virtualHeight = constraints.maxHeight.isFinite
-                ? constraints.maxHeight * scale
-                : 800.0;
+            final virtualHeight =
+                constraints.maxHeight.isFinite && constraints.maxHeight > 0
+                    ? constraints.maxHeight * scale
+                    : 800.0;
+            final mq = MediaQuery.maybeOf(context);
+            final Widget scaledChild = mq != null
+                ? MediaQuery(
+                    data: mq.copyWith(
+                      size: Size(minWidth, virtualHeight),
+                      padding: mq.padding * scale,
+                      viewPadding: mq.viewPadding * scale,
+                      viewInsets: mq.viewInsets * scale,
+                    ),
+                    child: child,
+                  )
+                : child;
             return FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.topCenter,
               child: SizedBox(
                 width: minWidth,
                 height: virtualHeight,
-                child: child,
+                child: scaledChild,
               ),
             );
           }

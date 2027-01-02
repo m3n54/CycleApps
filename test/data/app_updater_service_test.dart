@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ota_update/ota_update.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 import 'package:siklus/data/app_updater_service.dart';
 import 'package:siklus/state/update_controller.dart';
 
@@ -56,6 +55,45 @@ void main() {
       expect(untrustedHost.isValidForInstall, isFalse);
       expect(thirdPartyGithubRepo.isValidForInstall, isFalse);
       expect(missingSha.isValidForInstall, isFalse);
+    });
+
+    test('rejects encoded traversal bypasses, extra path segments, queries, and non-APK paths', () {
+      const blockedUrls = [
+        'https://github.com/m3n54/CycleApps/releases/download/.%2e%2f.%2e%2f.%2e%2fattacker/evil/releases/download/v1/app.apk',
+        'https://github.com/m3n54/CycleApps/releases/download/%252e%252e/app.apk',
+        'https://github.com/m3n54/CycleApps/releases/download/v1.0.5/app.apk?redirect=evil',
+        'https://github.com/m3n54/CycleApps/releases/download/v1.0.5/nested/app.apk',
+        'https://cycleapps-nata.web.app/index.html',
+        'https://firebasestorage.googleapis.com/v0/b/cycleapps-nata.firebasestorage.app/o/not-an-apk.txt?alt=media',
+      ];
+      for (final url in blockedUrls) {
+        final release = AppReleaseInfo(
+          versionCode: 10,
+          versionName: '1.2.0',
+          releaseNotes: 'Fix',
+          downloadUrl: url,
+          sha256: _validSha256,
+        );
+        expect(release.isValidForInstall, isFalse, reason: 'Expected rejection for $url');
+      }
+
+      const validHosting = AppReleaseInfo(
+        versionCode: 10,
+        versionName: '1.2.0',
+        releaseNotes: 'Fix',
+        downloadUrl: 'https://cycleapps-nata.web.app/releases/siklus-v1.2.0.apk',
+        sha256: _validSha256,
+      );
+      const validStorage = AppReleaseInfo(
+        versionCode: 10,
+        versionName: '1.2.0',
+        releaseNotes: 'Fix',
+        downloadUrl:
+            'https://firebasestorage.googleapis.com/v0/b/cycleapps-nata.firebasestorage.app/o/releases%2Fsiklus-v1.2.0.apk?alt=media',
+        sha256: _validSha256,
+      );
+      expect(validHosting.isValidForInstall, isTrue);
+      expect(validStorage.isValidForInstall, isTrue);
     });
   });
 
