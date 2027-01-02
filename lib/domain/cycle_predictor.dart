@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import 'cycle_phase.dart';
@@ -118,6 +120,7 @@ class CyclePrediction {
 class CyclePredictor {
   static const minCycle = 15;
   static const maxCycle = 60;
+  static const maxPeriodLength = 15;
   static const maxCyclesUsed = 6;
   static const lutealDays = 14;
 
@@ -171,10 +174,15 @@ class CyclePredictor {
     final avgCycle =
         cycleLengths.isEmpty ? defaultCycleLength : _avgLast(cycleLengths);
 
-    // Kecualikan periode yang sedang berlangsung hari ini agar durasi sementara
-    // (mis. hari ke-1 atau ke-2) tidak menurunkan rata-rata durasi haid.
+    // Kecualikan periode yang masih mungkin berlanjut (jeda <= 2 hari dari
+    // today, sesuai toleransi penggabungan detectPeriods) serta outlier > 15 hari.
     final completedPeriods = periods
-        .where((p) => daysBetween(p.end, today) > 0)
+        .where(
+          (p) =>
+              daysBetween(p.end, today) > 2 &&
+              p.length >= 1 &&
+              p.length <= maxPeriodLength,
+        )
         .map((p) => p.length)
         .toList();
     final avgPeriod = completedPeriods.isEmpty
@@ -182,15 +190,26 @@ class CyclePredictor {
         : _avgLast(completedPeriods);
 
     final next = addDays(periods.last.start, avgCycle);
-    final ovulation = addDays(next, -lutealDays);
+    // Pada siklus sangat pendek (< 21 hari), jaga fase luteal proporsional
+    // agar masa subur/ovulasi tidak mundur mendahului awal haid terakhir.
+    final effectiveLuteal =
+        avgCycle < 21 ? min(lutealDays, avgCycle ~/ 2) : lutealDays;
+    final ovulation = addDays(next, -effectiveLuteal);
+    final rawFertileStart = addDays(ovulation, -5);
+    final fertileStart =
+        daysBetween(periods.last.start, rawFertileStart) < 0
+            ? periods.last.start
+            : rawFertileStart;
+    final fertileEnd = addDays(ovulation, 1);
+
     return CyclePrediction(
       periods: periods,
       avgCycleLength: avgCycle,
       avgPeriodLength: avgPeriod,
       nextPeriodStart: next,
       ovulationDay: ovulation,
-      fertileStart: addDays(ovulation, -5),
-      fertileEnd: addDays(ovulation, 1),
+      fertileStart: fertileStart,
+      fertileEnd: fertileEnd,
     );
   }
 

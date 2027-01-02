@@ -567,9 +567,9 @@ void _drawHeadband(
 
 void _drawTinyEarrings(Canvas canvas, double w, double h, double s) {
   final isThumb = s <= 60;
-  for (final cx in const [0.245, 0.755]) {
-    final center = Offset(w * cx, h * 0.515);
-    final pearlR = s * 0.020;
+  for (final cx in const [0.236, 0.764]) {
+    final center = Offset(w * cx, h * 0.522);
+    final pearlR = s * 0.021;
 
     // Bayangan tipis pada cuping telinga (RadialGradient tanpa MaskFilter.blur).
     if (!isThumb) {

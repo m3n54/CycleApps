@@ -8,9 +8,11 @@ import '../../domain/avatar_config.dart';
 import '../../domain/couple_care.dart';
 import '../../domain/couple_interaction.dart';
 import '../../domain/cycle_mascot.dart';
+import '../../domain/cycle_phase.dart';
 import '../../domain/cycle_phase_info.dart';
 import '../../domain/date_formatters.dart';
 import '../../domain/date_key.dart';
+import '../../domain/day_entry.dart';
 import '../../domain/personal_care_advisor.dart';
 import '../../state/providers.dart';
 import '../../state/update_controller.dart';
@@ -76,6 +78,7 @@ class HomeScreen extends ConsumerWidget {
     required String? uid,
     required String todayKey,
     required String missionId,
+    required DayEntry? existingEntry,
   }) {
     if (profileId == null || uid == null) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -87,6 +90,7 @@ class HomeScreen extends ConsumerWidget {
             uid: uid,
             date: todayKey,
             missionId: missionId,
+            existingEntry: existingEntry,
           )
           .catchError((Object e) {
         if (kDebugMode) debugPrint('Gagal menyimpan checklist self-care: $e');
@@ -137,13 +141,17 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final today = ref.watch(todayProvider);
-    final user = ref.watch(authStateProvider).valueOrNull;
-    final profileId = ref.watch(activeProfileIdProvider).valueOrNull;
-    final profile = ref.watch(activeProfileProvider).valueOrNull;
+    final user = ref.watch(authStateProvider).unwrapPrevious().valueOrNull;
+    final profileId =
+        ref.watch(activeProfileIdProvider).unwrapPrevious().valueOrNull;
+    final profile =
+        ref.watch(activeProfileProvider).unwrapPrevious().valueOrNull;
     final dayEntriesAsync = ref.watch(dayEntriesProvider);
     final entriesByDate = ref.watch(dayEntriesByDateProvider);
     final prediction = ref.watch(predictionProvider);
-    final interactions = ref.watch(coupleInteractionsProvider).valueOrNull ?? const <CoupleInteraction>[];
+    final interactions =
+        ref.watch(coupleInteractionsProvider).unwrapPrevious().valueOrNull ??
+            const <CoupleInteraction>[];
     final now = ref.watch(clockProvider)();
 
     final todayKey = dateKey(today);
@@ -151,34 +159,53 @@ class HomeScreen extends ConsumerWidget {
     final todayEntry = entriesByDate[todayKey];
     final yesterdayEntry = entriesByDate[yesterdayKey];
 
-    final phase = prediction.currentPhase(today);
-    final phaseInfo = CyclePhaseInfo.forPhase(phase);
+    final knownPhase = prediction.currentPhaseOrNull(today);
+    final phase = knownPhase ?? CyclePhase.follicular;
+    final phaseInfo =
+        knownPhase != null ? CyclePhaseInfo.forPhase(knownPhase) : null;
 
     final isPartner =
         profile != null && user != null && !profile.isOwner(user.uid);
     final profileName = profile?.name.trim() ?? '';
-    final contextualGreeting = PersonalCareAdvisor.contextualGreeting(
-      profileName: profileName,
-      phase: phase,
-      todayEntry: todayEntry,
-      yesterdayEntry: yesterdayEntry,
-      isPartner: isPartner,
-    );
+    final contextualGreeting = knownPhase == null
+        ? ContextualGreeting(
+            headline: isPartner
+                ? 'Mendampingi ${profileName.isEmpty ? 'Pasangan' : profileName} 💖'
+                : (profileName.isEmpty
+                    ? 'Selamat Datang di Siklus'
+                    : 'Halo, $profileName'),
+            message: isPartner
+                ? 'Menunggu ${profileName.isEmpty ? 'pasanganmu' : profileName} mencatat haid pertama agar panduan fase dan perhatian muncul otomatis.'
+                : 'Catat hari pertama haid untuk membuka panduan fase, prediksi akurat, dan misi self-care harianmu.',
+          )
+        : PersonalCareAdvisor.contextualGreeting(
+            profileName: profileName,
+            phase: knownPhase,
+            todayEntry: todayEntry,
+            yesterdayEntry: yesterdayEntry,
+            isPartner: isPartner,
+          );
     final bodyExplanation = PersonalCareAdvisor.explainToday(
       phase: phase,
       todayEntry: todayEntry,
+      isPartner: isPartner,
+      ownerName: profileName,
     );
     final missions = PersonalCareAdvisor.missionsForPhase(phase);
     final dateSubtitle = formatFullIndonesianDate(today);
 
     ref.listen<AppUpdateState>(appUpdateControllerProvider, (previous, next) {
+      // Force update ditangani penuh oleh _ForceUpdateBarrier di SiklusApp.
+      if (next.isForceUpdate) return;
       if (previous?.phase != AppUpdatePhase.updateAvailable &&
           next.phase == AppUpdatePhase.updateAvailable &&
-          (!next.bannerDismissed || next.isForceUpdate) &&
-          (isVisible || next.isForceUpdate)) {
+          !next.bannerDismissed &&
+          isVisible) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          final tickerEnabled = TickerMode.valuesOf(context).enabled;
           final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-          if (context.mounted && (isCurrentRoute || next.isForceUpdate)) {
+          if (tickerEnabled && isCurrentRoute) {
             unawaited(
               InAppUpdateDialog.showIfAvailable(
                 context: context,
@@ -226,28 +253,70 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: ResponsiveBounds(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Custom Header
-                Text(
-                  dateSubtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                    fontWeight: FontWeight.w600,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (dayEntriesAsync.hasError) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: theme.colorScheme.error.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cloud_off_rounded,
+                            size: 18,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Gagal menyinkronkan riwayat siklus.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => ref.invalidate(dayEntriesProvider),
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  // Custom Header
+                  Text(
+                    dateSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  contextualGreeting.headline,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+                  const SizedBox(height: 4),
+                  Text(
+                    contextualGreeting.headline,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
+                  const SizedBox(height: 4),
                 Text(
                   contextualGreeting.message,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -327,7 +396,9 @@ class HomeScreen extends ConsumerWidget {
                       ? () => AvatarStudioScreen.open(
                             context,
                             profile: profile,
-                            initialGender: AvatarGender.female,
+                            initialGender: isPartner
+                                ? AvatarGender.male
+                                : AvatarGender.female,
                           )
                       : null,
                 ),
@@ -345,13 +416,13 @@ class HomeScreen extends ConsumerWidget {
                 // Differentiated Primary CTA Button
                 if (isPartner) ...[
                   Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
                       gradient: const LinearGradient(
                         colors: [
                           CycleColors.primary,
-                          CycleColors.secondary,
+                          Color(0xFFDB2777),
                         ],
                       ),
                       boxShadow: [
@@ -365,6 +436,7 @@ class HomeScreen extends ConsumerWidget {
                     child: ElevatedButton.icon(
                       key: const Key('partnerSendLoveBtn'),
                       style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         foregroundColor: Colors.white,
@@ -389,13 +461,13 @@ class HomeScreen extends ConsumerWidget {
                 ] else ...[
                   // Prominent Quick Log CTA Button for Owner
                   Container(
-                    height: 48,
+                    constraints: const BoxConstraints(minHeight: 48),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
                       gradient: const LinearGradient(
                         colors: [
                           CycleColors.primary,
-                          CycleColors.secondary,
+                          Color(0xFFDB2777),
                         ],
                       ),
                       boxShadow: [
@@ -408,6 +480,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         foregroundColor: Colors.white,
@@ -472,6 +545,7 @@ class HomeScreen extends ConsumerWidget {
                       uid: user?.uid,
                       todayKey: todayKey,
                       missionId: missionId,
+                      existingEntry: todayEntry,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -490,6 +564,8 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+        ),
         ),
       ),
     );

@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Hanya APK rilis resmi yang boleh dibaca jika suatu saat didistribusikan via Storage.
+    // Seluruh penulisan dari klien ditolak permanen; unggahan hanya lewat Admin SDK / CI.
+    match /releases/{apkFile} {
+      allow read: if apkFile.matches('^[A-Za-z0-9._-]+\\.apk$');
+      allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

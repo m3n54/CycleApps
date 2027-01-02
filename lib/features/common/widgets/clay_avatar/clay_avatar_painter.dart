@@ -34,7 +34,7 @@ class ClayAvatarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    if (size.isEmpty || !size.isFinite) return;
 
     final backdropColors = ClayPalette.backdrop(config.backdrop, isDark: isDark);
     final skinRamp = ClayPalette.skin(config.skinTone);
@@ -44,13 +44,18 @@ class ClayAvatarPainter extends CustomPainter {
     // 1. Latar radial medali + vignette dalam lembut.
     _drawBackdrop(canvas, size, backdropColors, isDark: isDark);
 
-    // 2. Siluet rambut belakang (tekan cepol atas saat memakai beanie agar rapi).
-    final suppressTopBun = config.accessory == AvatarAccessory.beanieHat &&
-        config.hairStyle == AvatarHairStyle.cuteBun;
-    if (suppressTopBun) {
+    // 2. Siluet rambut belakang (tekan cepol/ikal/ekor atas saat memakai beanie agar rapi).
+    final clipForBeanie = config.accessory == AvatarAccessory.beanieHat &&
+        (config.hairStyle == AvatarHairStyle.cuteBun ||
+            config.hairStyle == AvatarHairStyle.fluffyCurly ||
+            config.hairStyle == AvatarHairStyle.highPonytail);
+    if (clipForBeanie) {
+      final clipTopY = config.hairStyle == AvatarHairStyle.highPonytail
+          ? size.height * 0.255
+          : size.height * 0.165;
       canvas.save();
       canvas.clipRect(
-        Rect.fromLTRB(0, size.height * 0.155, size.width, size.height),
+        Rect.fromLTRB(0, clipTopY, size.width, size.height),
       );
       drawBackHair(canvas, size, config, hairRamp);
       canvas.restore();
@@ -63,11 +68,6 @@ class ClayAvatarPainter extends CustomPainter {
 
     // 4. Telinga & kepala 3D soft-clay selaras dengan seluruh jangkar koordinat.
     _drawHeadAndEars(canvas, size, skinRamp);
-
-    // Anting mungil sejajar lobus telinga (sebelum helaian rambut depan per Spec §5).
-    if (config.accessory == AvatarAccessory.tinyEarrings) {
-      drawAccessory(canvas, size, config, hairRamp);
-    }
 
     // 5. Detail wajah opsional.
     drawFaceDetail(canvas, size, config, skinRamp);
@@ -84,10 +84,9 @@ class ClayAvatarPainter extends CustomPainter {
     // 7. Poni, helaian samping, dan kilau rambut depan.
     drawFrontHair(canvas, size, config, hairRamp);
 
-    // 8. Aksesori modular di atas poni/telinga.
-    if (config.accessory != AvatarAccessory.tinyEarrings) {
-      drawAccessory(canvas, size, config, hairRamp);
-    }
+    // 8. Aksesori modular (termasuk anting mungil yang mengintip di tepi lobus
+    // agar tidak tertutup 63-87% oleh helaian samping rambut default).
+    drawAccessory(canvas, size, config, hairRamp);
   }
 
   @override

@@ -80,10 +80,11 @@ void main() {
     expect(find.textContaining('Puk-puk kepala'), findsOneWidget);
 
     // Tap quick reply button on the card
-    expect(find.textContaining('Benerannn mawuuuu'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    final replyBtn = find.textContaining('Benerannn mawuuuu');
+    expect(replyBtn, findsOneWidget);
+    await tester.ensureVisible(replyBtn);
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Benerannn mawuuuu'));
+    await tester.tap(replyBtn);
     await tester.pumpAndSettle();
 
     final doc = await db.doc('profiles/p1/interactions/i1').get();
@@ -214,11 +215,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final profileDoc = await db.doc('profiles/p1').get();
-    final customStickers = profileDoc.data()?['customStickers'] as List?;
+    final customStickers = profileDoc.data()?['customStickers'] as List<dynamic>?;
     expect(customStickers, isNotNull);
     expect(customStickers!.length, 1);
-    expect(customStickers.first['text'], 'Surat cinta rahasia 💌');
-    expect(customStickers.first['emoji'], '💌');
+    final firstSticker = customStickers.first as Map<String, dynamic>;
+    expect(firstSticker['text'], 'Surat cinta rahasia 💌');
+    expect(firstSticker['emoji'], '💌');
   });
 
   testWidgets('LoveTimelineCard displays nested reply when already replied', (tester) async {

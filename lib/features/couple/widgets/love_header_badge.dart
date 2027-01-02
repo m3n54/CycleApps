@@ -69,8 +69,10 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
-    final interactions = ref.watch(coupleInteractionsProvider).valueOrNull ?? const [];
-    final user = ref.watch(authStateProvider).valueOrNull;
+    final interactions =
+        ref.watch(coupleInteractionsProvider).unwrapPrevious().valueOrNull ??
+            const [];
+    final user = ref.watch(authStateProvider).unwrapPrevious().valueOrNull;
     final isOwner = widget.profile.isOwner(user?.uid);
 
     final partnerDisplayName = isOwner
@@ -82,9 +84,11 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
             : 'Pasangan');
 
     final myDisplayName = isOwner
-        ? (widget.profile.name.trim().isNotEmpty ? widget.profile.name : 'Kamu')
+        ? (widget.profile.name.trim().isNotEmpty
+            ? widget.profile.name.trim()
+            : 'Kamu')
         : (widget.profile.partnerName.trim().isNotEmpty
-            ? widget.profile.partnerName
+            ? widget.profile.partnerName.trim()
             : 'Kamu');
 
     final femaleAvatar = widget.profile.resolvedFemaleAvatar;
@@ -106,6 +110,9 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = CycleColors.adaptivePrimary(context);
+    final warning = CycleColors.adaptiveWarning(context);
+    final success = CycleColors.adaptiveSuccess(context);
+    final secondaryText = CycleColors.adaptiveSecondaryText(context);
 
     return Container(
       width: double.infinity,
@@ -208,8 +215,8 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF10B981),
+                decoration: BoxDecoration(
+                  color: success,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -228,8 +235,8 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
               IconButton(
                 key: const Key('editCoupleMetadataBtn'),
                 icon: const Icon(Icons.edit_outlined, size: 17),
-                padding: const EdgeInsets.all(8),
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: const EdgeInsets.all(10),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Atur Nama Pasangan & Tanggal Jadian',
                 onPressed: () => _openCoupleMetadataDialog(context),
@@ -245,26 +252,29 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
             alignment: WrapAlignment.center,
             children: [
               // Anniversary Badge
-              InkWell(
-                onTap: () => _openCoupleMetadataDialog(context),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: isDark ? 0.18 : 0.08),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: primary.withValues(alpha: 0.3),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => _openCoupleMetadataDialog(context),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: isDark ? 0.18 : 0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: primary.withValues(alpha: 0.3),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    daysTogether != null
-                        ? '💕 $daysTogether Hari Bersama'
-                        : 'Atur Tanggal Jadian 💕',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: primary,
+                    child: Text(
+                      daysTogether != null
+                          ? '💕 $daysTogether Hari Bersama'
+                          : 'Atur Tanggal Jadian 💕',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primary,
+                      ),
                     ),
                   ),
                 ),
@@ -272,16 +282,16 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
 
               // Care Streak Badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: streak > 0
-                      ? const Color(0xFFF97316).withValues(alpha: isDark ? 0.2 : 0.1)
-                      : Colors.grey.withValues(alpha: isDark ? 0.15 : 0.1),
+                      ? warning.withValues(alpha: isDark ? 0.18 : 0.1)
+                      : secondaryText.withValues(alpha: isDark ? 0.14 : 0.08),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: streak > 0
-                        ? const Color(0xFFF97316).withValues(alpha: 0.3)
-                        : Colors.grey.withValues(alpha: 0.3),
+                        ? warning.withValues(alpha: 0.35)
+                        : secondaryText.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Text(
@@ -289,14 +299,7 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: streak > 0
-                        ? (isDark
-                            ? const Color(0xFFFB923C)
-                            : const Color(0xFFEA580C))
-                        : Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.65),
+                    color: streak > 0 ? warning : secondaryText,
                   ),
                 ),
               ),
@@ -313,38 +316,41 @@ class _LoveHeaderBadgeState extends ConsumerState<LoveHeaderBadge>
     required AvatarConfig avatarConfig,
     required AvatarGender avatarGender,
   }) {
-    return InkWell(
-      onTap: () => AvatarStudioScreen.open(
-        context,
-        profile: widget.profile,
-        initialGender: avatarGender,
-      ),
-      borderRadius: BorderRadius.circular(28),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Column(
-          children: [
-            ClayAvatarView(
-              config: avatarConfig,
-              size: 54,
-              enableBlink: false,
-              semanticsLabel: 'Avatar $label',
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 86),
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => AvatarStudioScreen.open(
+          context,
+          profile: widget.profile,
+          initialGender: avatarGender,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Column(
+            children: [
+              ClayAvatarView(
+                config: avatarConfig,
+                size: 54,
+                enableBlink: false,
+                semanticsLabel: 'Avatar $label',
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 86),
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

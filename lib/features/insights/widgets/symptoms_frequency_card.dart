@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,35 +20,46 @@ class SymptomsFrequencyCard extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primary = CycleColors.adaptivePrimary(context);
     final accent = CycleColors.adaptiveAccent(context);
-    final List<DayEntry> resolvedEntries =
-        entries ?? ref.watch(dayEntriesProvider).valueOrNull ?? const <DayEntry>[];
 
-    final symptomCounts = <Symptom, int>{};
-    final moodCounts = <Mood, int>{};
+    final List<MapEntry<Symptom, int>> topSymptoms;
+    final List<MapEntry<Mood, int>> topMoods;
+    final int maxSymptomCount;
+    final int maxMoodCount;
 
-    for (final entry in resolvedEntries) {
-      for (final symptom in entry.symptoms) {
-        symptomCounts[symptom] = (symptomCounts[symptom] ?? 0) + 1;
+    if (entries == null) {
+      final summary = ref.watch(symptomMoodFrequencyProvider);
+      topSymptoms = summary.topSymptoms;
+      topMoods = summary.topMoods;
+      maxSymptomCount = summary.maxSymptomCount;
+      maxMoodCount = summary.maxMoodCount;
+    } else {
+      final symptomCounts = <Symptom, int>{};
+      final moodCounts = <Mood, int>{};
+      for (final entry in entries!) {
+        for (final symptom in entry.symptoms) {
+          symptomCounts[symptom] = (symptomCounts[symptom] ?? 0) + 1;
+        }
+        for (final mood in entry.moods) {
+          moodCounts[mood] = (moodCounts[mood] ?? 0) + 1;
+        }
       }
-      for (final mood in entry.moods) {
-        moodCounts[mood] = (moodCounts[mood] ?? 0) + 1;
-      }
+      final sortedSymptoms = symptomCounts.entries.toList()
+        ..sort((a, b) {
+          final byCount = b.value.compareTo(a.value);
+          return byCount != 0 ? byCount : a.key.index.compareTo(b.key.index);
+        });
+      final sortedMoods = moodCounts.entries.toList()
+        ..sort((a, b) {
+          final byCount = b.value.compareTo(a.value);
+          return byCount != 0 ? byCount : a.key.index.compareTo(b.key.index);
+        });
+      topSymptoms = sortedSymptoms.take(5).toList();
+      topMoods = sortedMoods.take(5).toList();
+      maxSymptomCount = topSymptoms.isEmpty ? 1 : topSymptoms.first.value;
+      maxMoodCount = topMoods.isEmpty ? 1 : topMoods.first.value;
     }
-
-    final topSymptoms = symptomCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final topMoods = moodCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
 
     final hasData = topSymptoms.isNotEmpty || topMoods.isNotEmpty;
-
-    var maxCount = 1;
-    for (final item in topSymptoms) {
-      maxCount = math.max(maxCount, item.value);
-    }
-    for (final item in topMoods) {
-      maxCount = math.max(maxCount, item.value);
-    }
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -114,13 +123,13 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              for (final entry in topSymptoms.take(5))
+              for (final entry in topSymptoms)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _FrequencyBarRow(
                     label: symptomLabels[entry.key] ?? entry.key.name,
                     count: entry.value,
-                    maxCount: maxCount,
+                    maxCount: maxSymptomCount,
                     barColor: primary,
                   ),
                 ),
@@ -135,13 +144,13 @@ class SymptomsFrequencyCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              for (final entry in topMoods.take(5))
+              for (final entry in topMoods)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _FrequencyBarRow(
                     label: moodLabels[entry.key] ?? entry.key.name,
                     count: entry.value,
-                    maxCount: maxCount,
+                    maxCount: maxMoodCount,
                     barColor: accent,
                   ),
                 ),
@@ -206,6 +215,7 @@ class _FrequencyBarRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 7,
+            semanticsLabel: '$label: $count hari',
             backgroundColor: barColor.withValues(alpha: 0.12),
             valueColor: AlwaysStoppedAnimation<Color>(barColor),
           ),

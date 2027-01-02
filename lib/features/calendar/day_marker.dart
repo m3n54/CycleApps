@@ -37,11 +37,35 @@ class DayCell extends StatelessWidget {
   final bool isToday;
   final bool isSelected;
 
+  String _semanticLabel() {
+    final parts = <String>['Tanggal ${day.day}'];
+    if (isToday) parts.add('Hari ini');
+    switch (marker) {
+      case DayMarker.period:
+        parts.add('Haid');
+      case DayMarker.spotting:
+        parts.add('Bercak');
+      case DayMarker.ovulation:
+        parts.add('Ovulasi');
+      case DayMarker.predictedPeriod:
+        parts.add('Prediksi haid');
+      case DayMarker.fertile:
+        parts.add('Masa subur');
+      case DayMarker.logged:
+        parts.add('Ada catatan');
+      case DayMarker.none:
+        break;
+    }
+    return parts.join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = CycleColors.adaptivePrimary(context);
     final adaptiveFertile = CycleColors.adaptiveAccent(context);
+    final adaptivePeriod =
+        CycleColors.adaptiveForPhase(context, CyclePhase.menstrual);
     Color? fill;
     Color? border;
     var textColor = theme.colorScheme.onSurface;
@@ -51,13 +75,13 @@ class DayCell extends StatelessWidget {
         textColor = Colors.white;
       case DayMarker.spotting:
         fill = periodColor.withValues(alpha: 0.22);
-        textColor = CycleColors.adaptiveForPhase(context, CyclePhase.menstrual);
+        textColor = adaptivePeriod;
       case DayMarker.ovulation:
         fill = fertileColor;
         textColor = Colors.white;
       case DayMarker.predictedPeriod:
-        border = periodColor;
-        fill = periodColor.withValues(alpha: 0.08);
+        border = isSelected ? primary : adaptivePeriod;
+        fill = periodColor.withValues(alpha: isSelected ? 0.18 : 0.08);
       case DayMarker.fertile:
         fill = adaptiveFertile.withValues(alpha: 0.16);
         textColor = adaptiveFertile;
@@ -65,44 +89,52 @@ class DayCell extends StatelessWidget {
       case DayMarker.none:
         break;
     }
-    return Container(
-      margin: const EdgeInsets.all(4),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(14),
-        border: border != null
-            ? Border.all(color: border, width: 1.8)
-            : (isToday || isSelected)
-                ? Border.all(
-                    color: primary,
-                    width: isSelected ? 2.0 : 1.6,
-                  )
-                : null,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${day.day}',
-            style: TextStyle(
-              color: textColor,
-              fontWeight: isToday || marker == DayMarker.period || marker == DayMarker.ovulation
-                  ? FontWeight.w700
-                  : FontWeight.w500,
-            ),
-          ),
-          if (marker == DayMarker.logged)
-            Container(
-              margin: const EdgeInsets.only(top: 2),
-              width: 5,
-              height: 5,
-              decoration: const BoxDecoration(
-                color: CycleColors.secondary,
-                shape: BoxShape.circle,
+    return Semantics(
+      selected: isSelected,
+      label: _semanticLabel(),
+      excludeSemantics: true,
+      child: Container(
+        margin: const EdgeInsets.all(4),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(14),
+          border: border != null
+              ? Border.all(color: border, width: isSelected ? 2.4 : 1.8)
+              : (isToday || isSelected)
+                  ? Border.all(
+                      color: primary,
+                      width: isSelected ? 2.0 : 1.6,
+                    )
+                  : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${day.day}',
+              style: TextStyle(
+                color: textColor,
+                fontWeight: isToday ||
+                        isSelected ||
+                        marker == DayMarker.period ||
+                        marker == DayMarker.ovulation
+                    ? FontWeight.w700
+                    : FontWeight.w500,
               ),
             ),
-        ],
+            if (marker == DayMarker.logged)
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

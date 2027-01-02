@@ -7,6 +7,14 @@ class DayRepository {
   DayRepository(this._db);
   final FirebaseFirestore _db;
 
+  static const maxNoteCodePoints = 2000;
+
+  static String _truncateCodePoints(String raw, int max) {
+    final runes = raw.runes;
+    if (runes.length <= max) return raw;
+    return String.fromCharCodes(runes.take(max));
+  }
+
   CollectionReference<Map<String, dynamic>> _days(String profileId) =>
       _db.collection('profiles').doc(profileId).collection('days');
 
@@ -52,44 +60,101 @@ class DayRepository {
     required DayEntry entry,
   }) {
     final ref = _days(profileId).doc(entry.date);
-    if (entry.isEmpty) return ref.delete();
+    final sanitizedNote = _truncateCodePoints(entry.note, maxNoteCodePoints);
+    final sanitizedEntry = sanitizedNote == entry.note
+        ? entry
+        : entry.copyWith(note: sanitizedNote);
+    if (sanitizedEntry.isEmpty) return ref.delete();
     return ref.set({
-      ...entry.toMap(),
+      ...sanitizedEntry.toMap(),
       'updatedBy': uid,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  /// Toggle misi self-care secara atomik melalui transaksi Firestore agar tidak
-  /// menimpa data haid/gejala/catatan saat cold-start atau tap beruntun.
+  /// Menyetel status misi self-care secara idempoten dan ramah offline
+  /// memakai `FieldValue.arrayUnion` / `arrayRemove` tanpa `runTransaction`,
+  /// sehingga tetap berjalan saat offline dan tidak menimpa log haid/catatan.
+  Future<void> setSelfCareMission({
+    required String profileId,
+    required String uid,
+    required String date,
+    required String missionId,
+    required bool completed,
+    DayEntry? existingEntry,
+  }) async {
+    final ref = _days(profileId).doc(date);
+    if (existingEntry != null) {
+      final nextCompleted = {...existingEntry.selfCareCompleted};
+      if (completed) {
+        nextCompleted.add(missionId);
+      } else {
+        nextCompleted.remove(missionId);
+      }
+      final next = existingEntry.copyWith(selfCareCompleted: nextCompleted);
+      if (next.isEmpty) {
+        await ref.delete();
+        return;
+      }
+      try {
+        await ref.update({
+          'selfCareCompleted': completed
+              ? FieldValue.arrayUnion([missionId])
+              : FieldValue.arrayRemove([missionId]),
+          'updatedBy': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        return;
+      } on FirebaseException catch (e) {
+        if (e.code != 'not-found') rethrow;
+      }
+    }
+
+    if (!completed) {
+      try {
+        await ref.update({
+          'selfCareCompleted': FieldValue.arrayRemove([missionId]),
+          'updatedBy': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException catch (e) {
+        if (e.code != 'not-found') rethrow;
+      }
+      return;
+    }
+    final fresh = DayEntry(date: date, selfCareCompleted: {missionId});
+    await ref.set({
+      ...fresh.toMap(),
+      'updatedBy': uid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Toggle misi self-care secara offline-safe. Jika [existingEntry] tidak
+  /// diberikan, baca snapshot lokal/cache terlebih dahulu sebelum memanggil [setSelfCareMission].
   Future<void> toggleSelfCareMission({
     required String profileId,
     required String uid,
     required String date,
     required String missionId,
+    DayEntry? existingEntry,
   }) async {
-    final ref = _days(profileId).doc(date);
-    await _db.runTransaction((tx) async {
-      final snap = await tx.get(ref);
-      final current = snap.exists && snap.data() != null
-          ? DayEntry.fromMap(snap.data()!, fallbackDate: date)
-          : DayEntry(date: date);
-      final updatedCompleted = {...current.selfCareCompleted};
-      if (updatedCompleted.contains(missionId)) {
-        updatedCompleted.remove(missionId);
-      } else {
-        updatedCompleted.add(missionId);
+    DayEntry? current = existingEntry;
+    if (current == null) {
+      final snap = await _days(profileId).doc(date).get();
+      if (snap.exists && snap.data() != null) {
+        current = DayEntry.fromMap(snap.data()!, fallbackDate: date);
       }
-      final next = current.copyWith(selfCareCompleted: updatedCompleted);
-      if (next.isEmpty) {
-        if (snap.exists) tx.delete(ref);
-      } else {
-        tx.set(ref, {
-          ...next.toMap(),
-          'updatedBy': uid,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-    });
+    }
+    final isCurrentlyDone =
+        current?.selfCareCompleted.contains(missionId) ?? false;
+    await setSelfCareMission(
+      profileId: profileId,
+      uid: uid,
+      date: date,
+      missionId: missionId,
+      completed: !isCurrentlyDone,
+      existingEntry: current,
+    );
   }
 }

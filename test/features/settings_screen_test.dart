@@ -38,6 +38,7 @@ void main() {
   });
 
   testWidgets('invite creates a code and shows it', (tester) async {
+    await db.doc('profiles/p1').update({'memberUids': ['u1']});
     await pump(tester);
     await tester.tap(find.text('Undang pasangan'));
     await tester.pumpAndSettle();

@@ -209,13 +209,19 @@ class StudioCategoryPanel extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final columns = constraints.maxWidth >= 420 ? 3 : 2;
+                final scaledLine =
+                    MediaQuery.textScalerOf(context).scale(12) * 1.25;
+                final mainAxisExtent =
+                    (82.0 + (scaledLine * 2)).ceilToDouble();
                 return GridView.builder(
+                  // ignore: deprecated_member_use
+                  cacheExtent: 80,
                   padding: const EdgeInsets.only(bottom: 24),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
-                    mainAxisExtent: 112,
+                    mainAxisExtent: mainAxisExtent,
                   ),
                   itemCount: itemCount,
                   itemBuilder: itemBuilder,
@@ -266,20 +272,7 @@ class StudioCategoryPanel extends StatelessWidget {
           surface: surface,
           border: border,
         ),
-      StudioCategory.face => _buildFaceTab(
-          draft: draft,
-          isDark: isDark,
-          primary: primary,
-          surface: surface,
-          border: border,
-        ),
-      StudioCategory.accessory => _buildAccessoryTab(
-          draft: draft,
-          isDark: isDark,
-          primary: primary,
-          surface: surface,
-          border: border,
-        ),
+      StudioCategory.face || StudioCategory.accessory => const SizedBox.shrink(),
       StudioCategory.backdrop => _buildBackdropTab(
           draft: draft,
           isDark: isDark,
@@ -535,79 +528,6 @@ class StudioCategoryPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildFaceTab({
-    required AvatarConfig draft,
-    required bool isDark,
-    required Color primary,
-    required Color surface,
-    required Color border,
-  }) {
-    final details = AvatarFaceDetail.forGender(activeGender);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle(title: 'Detail Wajah', isDark: isDark),
-        const SizedBox(height: 10),
-        _OptionCardGrid(
-          children: [
-            for (final detail in details)
-              _MiniAvatarOptionCard(
-                config: draft.copyWith(faceDetail: detail),
-                mood: activeGender == AvatarGender.female
-                    ? previewMood
-                    : MascotMoodState.sparklingHappy,
-                label: detail.label,
-                selected: draft.faceDetail == detail,
-                primary: primary,
-                surface: surface,
-                border: border,
-                isDark: isDark,
-                onTap: () => onUpdateActiveConfig(
-                  draft.copyWith(faceDetail: detail),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAccessoryTab({
-    required AvatarConfig draft,
-    required bool isDark,
-    required Color primary,
-    required Color surface,
-    required Color border,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle(title: 'Aksesoris', isDark: isDark),
-        const SizedBox(height: 10),
-        _OptionCardGrid(
-          children: [
-            for (final accessory in AvatarAccessory.values)
-              _MiniAvatarOptionCard(
-                config: draft.copyWith(accessory: accessory),
-                mood: activeGender == AvatarGender.female
-                    ? previewMood
-                    : MascotMoodState.sparklingHappy,
-                label: accessory.label,
-                selected: draft.accessory == accessory,
-                primary: primary,
-                surface: surface,
-                border: border,
-                isDark: isDark,
-                onTap: () => onUpdateActiveConfig(
-                  draft.copyWith(accessory: accessory),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
   Widget _buildBackdropTab({
     required AvatarConfig draft,
     required bool isDark,
@@ -664,7 +584,7 @@ class StudioCategoryPanel extends StatelessWidget {
   }) {
     final baseCharacter = MascotCharacter.fromStorageKey(femaleDraft.basePreset);
     final secondaryText =
-        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -711,6 +631,8 @@ class StudioCategoryPanel extends StatelessWidget {
           textInputAction: TextInputAction.done,
           onChanged: onMascotNameChanged,
           decoration: InputDecoration(
+            labelText: 'Nama Panggilan Maskot',
+            floatingLabelBehavior: FloatingLabelBehavior.never,
             hintText: 'Kosongkan untuk pakai nama bawaan',
             filled: true,
             fillColor: surface,
@@ -813,6 +735,7 @@ class _CategoryTabChip extends StatelessWidget {
       selected: selected,
       button: true,
       label: 'Kategori ${category.label}',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -820,7 +743,9 @@ class _CategoryTabChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
             constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -852,6 +777,17 @@ class _CategoryTabChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Memilih warna ikon centang dengan rasio kontras WCAG tertinggi terhadap
+/// warna pusat `RadialGradient` swatch (bukan warna tepi gelap saja).
+Color _bestSwatchCheckColor(Color highlight, Color base) {
+  final centerBlend = Color.lerp(highlight, base, 0.45) ?? base;
+  final bgLum = centerBlend.computeLuminance();
+  const darkInk = Color(0xFF1E1B2E);
+  final whiteContrast = (1.0 + 0.05) / (bgLum + 0.05);
+  final darkContrast = (bgLum + 0.05) / (darkInk.computeLuminance() + 0.05);
+  return whiteContrast >= darkContrast ? Colors.white : darkInk;
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -930,17 +866,21 @@ class _PresetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       selected: selected,
       button: true,
-      label: 'Preset $title',
+      label: 'Preset $title, $subtitle',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 112),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             decoration: BoxDecoration(
@@ -1011,7 +951,7 @@ class _PresetCard extends StatelessWidget {
                     height: 1.25,
                     color: isDark
                         ? const Color(0xFFCBD5E1)
-                        : const Color(0xFF64748B),
+                        : const Color(0xFF475569),
                   ),
                 ),
               ],
@@ -1048,17 +988,21 @@ class _MiniAvatarOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       selected: selected,
       button: true,
       label: label,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 88),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
@@ -1132,24 +1076,21 @@ class _LabeledColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final checkColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF1E1B2E);
+    final checkColor = _bestSwatchCheckColor(highlight, color);
 
     return Semantics(
       selected: selected,
       button: true,
       label: label,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            width: 86,
-            constraints: const BoxConstraints(minHeight: 88),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            constraints: const BoxConstraints(minWidth: 86, minHeight: 88),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
               color: selected
                   ? primary.withValues(alpha: isDark ? 0.18 : 0.08)
@@ -1233,17 +1174,16 @@ class _CircularColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final checkColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF1E1B2E);
+    final checkColor = _bestSwatchCheckColor(highlight, color);
 
     return Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: Semantics(
         selected: selected,
         button: true,
         label: tooltip,
+        excludeSemantics: true,
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
@@ -1303,22 +1243,23 @@ class _BackdropCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ClayPalette.backdrop(theme, isDark: isDark);
-    final checkColor =
-        ThemeData.estimateBrightnessForColor(colors.center) == Brightness.dark
-            ? Colors.white
-            : const Color(0xFF1E1B2E);
+    final checkColor = _bestSwatchCheckColor(colors.center, colors.edge);
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
 
     return Semantics(
       selected: selected,
       button: true,
       label: theme.label,
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 84),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -1408,17 +1349,21 @@ class _VoiceStyleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final animDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       selected: selected,
       button: true,
-      label: style.label,
+      label: '${style.label}, ${style.description}',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: animDuration,
             constraints: const BoxConstraints(minHeight: 72),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(

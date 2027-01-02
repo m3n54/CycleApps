@@ -117,6 +117,7 @@ class CoupleCareCard extends StatelessWidget {
                   ),
                   selected: activeSignal == signal,
                   selectedColor: CycleColors.primary,
+                  checkmarkColor: Colors.white,
                   backgroundColor: isDark
                       ? CycleColors.backgroundDark
                       : CycleColors.backgroundLight,
@@ -303,6 +304,7 @@ class CoupleCareCard extends StatelessWidget {
                     ),
                     selected: signalReaction == reaction,
                     selectedColor: CycleColors.primary,
+                  checkmarkColor: Colors.white,
                     backgroundColor: isDark
                         ? CycleColors.backgroundDark
                         : CycleColors.backgroundLight,

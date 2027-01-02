@@ -63,12 +63,13 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
     if (user == null) return;
 
     final isOwner = widget.profile.isOwner(user.uid);
-    final partnerFallback = widget.profile.partnerName.trim().isNotEmpty
-        ? widget.profile.partnerName.trim()
-        : 'Pasangan';
-    final senderName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (isOwner ? widget.profile.name : partnerFallback);
+    final profileDisplayName = isOwner
+        ? widget.profile.name.trim()
+        : widget.profile.partnerName.trim();
+    final authName = user.displayName?.trim() ?? '';
+    final senderName = profileDisplayName.isNotEmpty
+        ? profileDisplayName
+        : (authName.isNotEmpty ? authName : (isOwner ? 'Kamu' : 'Pasangan'));
 
     final note = _noteController.text.trim();
 
@@ -116,17 +117,18 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
     final note = _noteController.text.trim();
     if (note.isEmpty || _isSending) return;
 
-    final user = ref.read(authStateProvider).valueOrNull ??
+    final user = ref.read(authStateProvider).unwrapPrevious().valueOrNull ??
         ref.read(authRepositoryProvider).currentUser;
     if (user == null) return;
 
     final isOwner = widget.profile.isOwner(user.uid);
-    final partnerFallback = widget.profile.partnerName.trim().isNotEmpty
-        ? widget.profile.partnerName.trim()
-        : 'Pasangan';
-    final senderName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (isOwner ? widget.profile.name : partnerFallback);
+    final profileDisplayName = isOwner
+        ? widget.profile.name.trim()
+        : widget.profile.partnerName.trim();
+    final authName = user.displayName?.trim() ?? '';
+    final senderName = profileDisplayName.isNotEmpty
+        ? profileDisplayName
+        : (authName.isNotEmpty ? authName : (isOwner ? 'Kamu' : 'Pasangan'));
 
     setState(() => _isSending = true);
 
@@ -183,7 +185,9 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
           TextButton(
             key: Key('confirmDeleteSticker_${sticker.id}'),
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             child: const Text('Hapus'),
           ),
         ],
@@ -284,72 +288,95 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
           ),
           const SizedBox(height: 8),
 
-          // Horizontal scrollable sticker chips
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: allStickers.length,
-              separatorBuilder: (context, index) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final sticker = allStickers[index];
-                final isCustom = !sticker.id.startsWith('default_');
+          // Horizontal scrollable sticker chips (tinggi natural agar tidak terpotong di textScaler besar)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var index = 0; index < allStickers.length; index++) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Builder(
+                    builder: (_) {
+                      final sticker = allStickers[index];
+                      final isCustom = !sticker.id.startsWith('default_');
+                      if (isCustom) {
+                        return GestureDetector(
+                          key: Key('sticker_chip_${sticker.id}'),
+                          onLongPress: _isSending
+                              ? null
+                              : () => _confirmDeleteSticker(sticker),
+                          child: InputChip(
+                            avatar: Text(
+                              sticker.emoji,
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            label: Text(
+                              _chipLabel(sticker),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            backgroundColor: isDark
+                                ? CycleColors.primary.withValues(alpha: 0.15)
+                                : CycleColors.primary.withValues(alpha: 0.08),
+                            side: BorderSide(
+                              color: CycleColors.primary.withValues(alpha: 0.2),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            onPressed: _isSending
+                                ? null
+                                : () => _sendSticker(sticker),
+                            onDeleted: _isSending
+                                ? null
+                                : () => _confirmDeleteSticker(sticker),
+                            deleteIcon:
+                                const Icon(Icons.close_rounded, size: 14),
+                            deleteButtonTooltipMessage: 'Hapus stiker',
+                          ),
+                        );
+                      }
 
-                if (isCustom) {
-                  return GestureDetector(
-                    key: Key('sticker_chip_${sticker.id}'),
-                    onLongPress: () => _confirmDeleteSticker(sticker),
-                    child: InputChip(
-                      avatar: Text(
-                        sticker.emoji,
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      label: Text(
-                        _chipLabel(sticker),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                      ),
-                      backgroundColor: isDark
-                          ? CycleColors.primary.withValues(alpha: 0.15)
-                          : CycleColors.primary.withValues(alpha: 0.08),
-                      side: BorderSide(
-                        color: CycleColors.primary.withValues(alpha: 0.2),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      onPressed: _isSending ? null : () => _sendSticker(sticker),
-                      onDeleted: () => _confirmDeleteSticker(sticker),
-                      deleteIcon: const Icon(Icons.close_rounded, size: 14),
-                      deleteButtonTooltipMessage: 'Hapus stiker',
-                    ),
-                  );
-                }
-
-                return ActionChip(
-                  key: Key('sticker_chip_${sticker.id}'),
-                  avatar: Text(
-                    sticker.emoji,
-                    style: const TextStyle(fontSize: 16),
+                      return ActionChip(
+                        key: Key('sticker_chip_${sticker.id}'),
+                        avatar: Text(
+                          sticker.emoji,
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        label: Text(
+                          _chipLabel(sticker),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        tooltip: sticker.text,
+                        backgroundColor: isDark
+                            ? CycleColors.primary.withValues(alpha: 0.15)
+                            : CycleColors.primary.withValues(alpha: 0.08),
+                        side: BorderSide(
+                          color: CycleColors.primary.withValues(alpha: 0.2),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        onPressed:
+                            _isSending ? null : () => _sendSticker(sticker),
+                      );
+                    },
                   ),
-                  label: Text(
-                    _chipLabel(sticker),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                  tooltip: sticker.text,
-                  backgroundColor: isDark
-                      ? CycleColors.primary.withValues(alpha: 0.15)
-                      : CycleColors.primary.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: CycleColors.primary.withValues(alpha: 0.2),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  onPressed: _isSending ? null : () => _sendSticker(sticker),
-                );
-              },
+                ],
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -366,7 +393,7 @@ class _CareStickerTrayState extends ConsumerState<CareStickerTray> {
               hintText: 'Tulis pesan manis tambahan... (opsional)',
               hintStyle: TextStyle(
                 fontSize: 13,
-                color: Colors.grey.withValues(alpha: 0.7),
+                color: CycleColors.adaptiveSecondaryText(context),
               ),
               prefixIcon: Icon(
                 Icons.favorite_border_rounded,

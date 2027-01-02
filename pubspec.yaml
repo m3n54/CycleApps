@@ -34,11 +34,12 @@ dependencies:
   firebase_core: ^4.15.0
   firebase_auth: ^6.7.0
   cloud_firestore: ^6.10.0
-  flutter_riverpod: 2.6.1
+  flutter_riverpod: ^2.6.1
   table_calendar: ^3.3.0
   intl: ^0.20.3
-  shorebird_code_push: ^2.0.7
   ota_update: ^7.1.0
+  package_info_plus: ^9.0.0
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:

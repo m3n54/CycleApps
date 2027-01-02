@@ -202,3 +202,27 @@
 3. **Batch 3 (P2 & Rilis `v1.1.1+9` — Selesai & Terverifikasi):**
    - Diff-only `updateAvatarStudio` (`profile_repository.dart`, `avatar_studio_screen.dart`), z-order `tinyEarrings` sebelum `drawFrontHair`, `ValueListenableBuilder` input nama maskot, dialog `PopScope` & kunci anti double-tap (`CoupleProfileEditDialog`, `AddCustomStickerDialog`, `LoveTimelineCard`, `LoginScreen`), konfirmasi keluar (`SettingsScreen`), tombol `Coba Lagi` (`CoupleSpaceScreen`), copy partner-aware (`TodaySummaryCard`), guard visibilitas `InAppUpdateDialog` (`HomeScreen`/`HomeShell`), refresh `todayProvider` lewat tengah malam (`app.dart`), guard `kDebugMode` pada `debugPrint`, deduplikasi progress `UpdateController`, `maxLength: 80` + `appErrorMessage` (`OnboardingScreen`), serta bump versi ke `1.1.1+9` (`pubspec.yaml`, `app_updater_service.dart`, `README.md`).
    - *Item opsional lintas-skema untuk rilis minor berikutnya (v1.2+):* migrasi subkoleksi `customStickers`, penambahan field skema `activeInviteCode` & pemisahan izin tulis `days/{date}` owner-only (memerlukan penyesuaian aturan kompatibilitas klien lama), migrasi `serverTimestamp` di rules, keputusan penghapusan/konfigurasi `shorebird_code_push`, dan pemecahan modular `studio_category_panel.dart`.
+
+---
+
+## 6. Status Remediasi Komprehensif (`fix/ultra-review-comprehensive`)
+
+Seluruh temuan Ultra Review 5-lensa (P0, P1, P2, serta P3 bernilai tinggi) telah diselesaikan dan diverifikasi secara empiris:
+
+- **Blocker P0:**
+  - `DayLogScreen`: proteksi anti-timpa saat `dayEntriesProvider` error dalam jendela `<= 550` hari atau `profileId == null`, timeout 15 detik pada `fetchDay`, mode *read-only* penuh untuk Pasangan, dan penyelarasan label aliran darah ke `flowLabels` (`'Bercak'`, `'Berat'`).
+  - `AppUpdaterService` & `scripts/update_version_config.mjs`: validasi URL OTA berbasis regex kanonis (memblokir bypass `.%2e%2f`, `%252e`, query/fragment, dan path non-`.apk`), pembacaan versi runtime via `package_info_plus`, penghapusan dependensi `shorebird_code_push` tak terkonfigurasi, serta pembersihan file APK sementara saat startup via `MethodChannel("com.menza.siklus/security")`.
+  - `main.dart`: penonaktifan IndexedDB plaintext Web (`persistenceEnabled: !kIsWeb`), `Persistence.SESSION` di Web, `SystemUiMode.edgeToEdge`, dan pengembalian `false` pada `PlatformDispatcher.instance.onError` di release mode agar crash reporter tetap menerima laporan.
+- **Keamanan, Firestore & Storage Rules:**
+  - `firestore.rules` diperketat: izin tulis/hapus `days/{date}` & field pemilik (`name`, `defaultCycleLength`, `defaultPeriodLength`, `activeSignal`, `signalUpdatedAt`, `activeInviteCode`) khusus Pemilik Siklus; pencabutan `activeInviteCode` pada `createInvite`/`joinWithCode`/`removePartner`; blokir pembuatan undangan jika profil sudah berpasangan; `FieldValue.serverTimestamp()` (`== request.time`) pada interaksi; allowlist enum ketat; izin hapus `users/{uid}`; aturan subkoleksi `customStickers/{stickerId}`; serta optimasi anggaran evaluasi ekspresi agar selalu jauh di bawah batas 1.000 ekspresi Firestore.
+  - `storage.rules` default-deny baru didaftarkan di `firebase.json`.
+- **State, Domain, UI, Avatar & Platform:**
+  - Persistensi tema (`SharedPreferences`), `.unwrapPrevious().valueOrNull` anti-kebocoran antar profil, invalidasi stream pada `OnboardingScreen` & `JoinWithCodeDialog` (mencegah lockout re-join permanen), `setSelfCareMission` ramah offline (`arrayUnion`/`arrayRemove`), `_ForceUpdateBarrier` tak dapat dilewati saat `forceUpdate: true`, empty-state `HomeScreen` bebas false-Luteal, sudut pandang orang ketiga Pasangan di `PersonalCareAdvisor`, penyempurnaan `CyclePredictor` (periode berlangsung & siklus pendek `< 21` hari), serta penghapusan `MaskFilter.blur` terakhir di `CycleLogo`.
+  - Perbaikan `tinyEarrings` (tidak tertutup poni depan) & klip `beanieHat`, jeda kedip acak 3,8–5,2 detik + `AppLifecycleListener`, tata letak 2-kolom lanskap/tablet & Undo Acak/Reset di `AvatarStudioScreen`, serta perbaikan kontras WCAG AA & target sentuh `>= 44px` di seluruh layar.
+  - Android: `minSdk = 24`, edge-to-edge + `cleanupOtaApks` di `MainActivity.kt`, pemangkasan izin berlebih + `enableOnBackInvokedCallback="true"` di `AndroidManifest.xml`, splash screen Siklus Android 12+ (`values-v31` & `values-night-v31`), ikon adaptif (`mipmap-anydpi-v26`) + ikon Web/PWA bermerek Siklus, `web/index.html` dark-mode-aware, `analysis_options.yaml` ketat, serta GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Gerbang Verifikasi Akhir:**
+  - `flutter analyze --no-pub --no-fatal-infos`: **PASS** (`0` error, `0` warning, `0` info non-material-deprecation).
+  - `flutter test`: **PASS** (`233 / 233 passed`, termasuk `test/features/calendar_screen_test.dart` dan `test/features/ultra_review_v1_2_remediation_test.dart`).
+  - Firestore Security Rules Emulator Suite (`npx firebase-tools@13.35.1 emulators:exec --project demo-siklus --only firestore "npm --prefix firestore-tests test"`): **PASS** (`16 / 16 passed`, `0` hit batas 1.000 ekspresi).
+  - `node --check scripts/update_version_config.mjs` & `firestore-tests/rules.test.mjs`: **PASS**.
+  - `python3 scripts/generate_app_icons.py`: **PASS**.

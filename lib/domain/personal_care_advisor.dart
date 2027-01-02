@@ -108,13 +108,26 @@ class PersonalCareAdvisor {
       );
     }
 
-    if (todayEntry != null &&
-        todayEntry.moods.any((m) => m == Mood.happy || m == Mood.calm)) {
-      return ContextualGreeting(
-        headline: headline,
-        message:
-            'Senang melihat suasana hatimu sedang positif dan tenang hari ini! Nikmati setiap momen berhargamu ya.',
-      );
+    if (todayEntry != null) {
+      final hasHeavyToday = todayEntry.moods.any(
+            (m) =>
+                m == Mood.sad ||
+                m == Mood.anxious ||
+                m == Mood.irritable ||
+                m == Mood.sensitive,
+          ) ||
+          todayEntry.symptoms.contains(Symptom.cramps) ||
+          todayEntry.symptoms.contains(Symptom.backache) ||
+          todayEntry.symptoms.contains(Symptom.headache) ||
+          todayEntry.symptoms.contains(Symptom.nausea);
+      if (!hasHeavyToday &&
+          todayEntry.moods.any((m) => m == Mood.happy || m == Mood.calm)) {
+        return ContextualGreeting(
+          headline: headline,
+          message:
+              'Senang melihat suasana hatimu sedang positif dan tenang hari ini! Nikmati setiap momen berhargamu ya.',
+        );
+      }
     }
 
     final defaultMessage = switch (phase) {
@@ -134,11 +147,16 @@ class PersonalCareAdvisor {
   static BodyExplanation? explainToday({
     required CyclePhase phase,
     DayEntry? todayEntry,
+    bool isPartner = false,
+    String ownerName = '',
   }) {
     if (todayEntry == null ||
         (todayEntry.symptoms.isEmpty && todayEntry.moods.isEmpty)) {
       return null;
     }
+
+    final displayOwner =
+        ownerName.trim().isEmpty ? 'Pasanganmu' : ownerName.trim();
 
     final phaseContext = switch (phase) {
       CyclePhase.menstrual => 'Saat fase menstruasi',
@@ -194,17 +212,53 @@ class PersonalCareAdvisor {
     );
     if (hasHeavyMood) {
       reasons.add(
-        'fluktuasi serotonin dan hormon siklus membuat respons emosimu terasa lebih peka dari biasanya',
+        isPartner
+            ? 'fluktuasi serotonin dan hormon siklus membuat respons emosi $displayOwner terasa lebih peka dari biasanya'
+            : 'fluktuasi serotonin dan hormon siklus membuat respons emosimu terasa lebih peka dari biasanya',
       );
     } else if (todayEntry.moods.isNotEmpty && reasons.isEmpty) {
       reasons.add(
-        'keseimbangan hormon siklus dan endorfin alami membantu menjaga suasana hatimu tetap nyaman',
+        isPartner
+            ? 'keseimbangan hormon siklus dan endorfin alami membantu menjaga suasana hati $displayOwner tetap nyaman'
+            : 'keseimbangan hormon siklus dan endorfin alami membantu menjaga suasana hatimu tetap nyaman',
       );
     }
 
     final whyItHappens = '$phaseContext, ${reasons.join('; selain itu, ')}.';
 
     final String quickRelief;
+    if (isPartner) {
+      if (todayEntry.symptoms.contains(Symptom.cramps) ||
+          todayEntry.symptoms.contains(Symptom.backache)) {
+        quickRelief =
+            'Bantu siapkan kompres hangat dan minuman jahe hangat untuk $displayOwner, serta tawarkan pijatan lembut di punggung bawah.';
+      } else if (todayEntry.symptoms.contains(Symptom.nausea) ||
+          todayEntry.symptoms.contains(Symptom.bloating)) {
+        quickRelief =
+            'Tawarkan teh hangat atau makanan ringan yang tidak terlalu asin agar perut $displayOwner terasa lebih lega.';
+      } else if (todayEntry.symptoms.contains(Symptom.headache)) {
+        quickRelief =
+            'Bantu ciptakan suasana tenang dengan cahaya redup, bawakan air putih, dan biarkan $displayOwner beristirahat sejenak.';
+      } else if (todayEntry.symptoms.contains(Symptom.breastTenderness)) {
+        quickRelief =
+            'Hindari pelukan yang terlalu menekan dada, bawakan minuman bebas kafein, dan berikan ruang istirahat yang nyaman untuk $displayOwner.';
+      } else if (todayEntry.symptoms.contains(Symptom.acne)) {
+        quickRelief =
+            'Berikan pujian tulus agar $displayOwner tetap percaya diri dan ingatkan untuk cukup minum air putih hari ini.';
+      } else if (hasHeavyMood) {
+        quickRelief =
+            'Dengarkan cerita $displayOwner dengan sabar tanpa menghakimi, kirim stiker perhatian, dan beri ruang tenang bila diperlukan.';
+      } else {
+        quickRelief =
+            'Manfaatkan energi positif $displayOwner hari ini dengan obrolan hangat atau quality time singkat bersama.';
+      }
+      return BodyExplanation(
+        title: 'Kenapa $displayOwner Merasa Begini?',
+        whyItHappens: whyItHappens,
+        quickRelief: quickRelief,
+      );
+    }
+
     if (todayEntry.symptoms.contains(Symptom.cramps) ||
         todayEntry.symptoms.contains(Symptom.backache)) {
       quickRelief =

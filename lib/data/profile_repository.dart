@@ -26,15 +26,22 @@ class ProfileRepository {
   static const inviteValidity = Duration(hours: 24);
   static const _maxBatchOps = 450;
   static const maxMascotCustomNameLength = 24;
+  static const maxNameCodePoints = 80;
+  static const maxEmojiCodePoints = 16;
+  static const maxInteractionTextCodePoints = 300;
+  static const maxCustomNoteCodePoints = 500;
 
-  static String _sanitizeMascotName(String raw) {
+  static String _sanitizeCodePoints(String raw, int maxCodePoints) {
     final trimmed = raw.trim();
     final runes = trimmed.runes;
-    if (runes.length <= maxMascotCustomNameLength) {
+    if (runes.length <= maxCodePoints) {
       return trimmed;
     }
-    return String.fromCharCodes(runes.take(maxMascotCustomNameLength)).trimRight();
+    return String.fromCharCodes(runes.take(maxCodePoints)).trimRight();
   }
+
+  static String _sanitizeMascotName(String raw) =>
+      _sanitizeCodePoints(raw, maxMascotCustomNameLength);
 
   DocumentReference<Map<String, dynamic>> _user(String uid) =>
       _db.collection('users').doc(uid);
@@ -48,6 +55,15 @@ class ProfileRepository {
         return raw is String && raw.isNotEmpty ? raw : null;
       });
 
+  /// Mengosongkan pointer `activeProfileId` saat profil sudah tidak dapat diakses
+  /// (mis. pasangan diputus atau profil dihapus) agar tidak memicu lockout re-join.
+  Future<void> clearActiveProfileId(String uid) {
+    return _user(uid).set(
+      {'activeProfileId': null},
+      SetOptions(merge: true),
+    );
+  }
+
   Stream<CycleProfile?> watchProfile(String profileId) => _profile(profileId)
       .snapshots()
       .map((s) => s.exists && s.data() != null
@@ -60,7 +76,7 @@ class ProfileRepository {
       ..set(ref, {
         'ownerUid': uid,
         'memberUids': [uid],
-        'name': name.trim(),
+        'name': _sanitizeCodePoints(name, maxNameCodePoints),
         'defaultCycleLength': 28,
         'defaultPeriodLength': 5,
         'createdAt': FieldValue.serverTimestamp(),
@@ -87,6 +103,13 @@ class ProfileRepository {
           'expiresAt': Timestamp.fromDate(expiresAt),
           'usedBy': null,
         });
+        // Catat activeInviteCode di profil agar kode sebelumnya otomatis
+        // dicabut saat kode baru dibuat atau pasangan diputus.
+        try {
+          await _profile(profileId).update({'activeInviteCode': code});
+        } on FirebaseException catch (e) {
+          if (e.code != 'not-found') rethrow;
+        }
         return code;
       } on FirebaseException catch (e) {
         if (e.code == 'permission-denied' && attempt < maxAttempts - 1) {
@@ -111,7 +134,7 @@ class ProfileRepository {
     final inviteRef = _db.collection('invites').doc(code);
     final DocumentSnapshot<Map<String, dynamic>> invite;
     try {
-      invite = await inviteRef.get();
+      invite = await inviteRef.get(const GetOptions(source: Source.server));
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         throw const JoinException(
@@ -146,12 +169,16 @@ class ProfileRepository {
     }
     final profileId = rawProfileId;
 
-    // Jika user sudah menjadi anggota profil ini, cukup arahkan activeProfileId tanpa
-    // menulis joinedWithCode (yang ditolak rules untuk anggota lama).
+    // Jika user sudah menjadi anggota profil ini di server, cukup arahkan
+    // activeProfileId tanpa menulis joinedWithCode (memakai Source.server agar
+    // cache lokal basi setelah removePartner tidak memutus proses re-join).
     try {
-      final existingProfile = await _profile(profileId).get();
+      final existingProfile = await _profile(profileId)
+          .get(const GetOptions(source: Source.server));
       final members =
-          (existingProfile.data()?['memberUids'] as List?)?.whereType<String>().toList() ??
+          (existingProfile.data()?['memberUids'] as List?)
+                  ?.whereType<String>()
+                  .toList() ??
               const <String>[];
       if (existingProfile.exists && members.contains(uid)) {
         await _user(uid).set(
@@ -169,6 +196,7 @@ class ProfileRepository {
         ..update(_profile(profileId), {
           'memberUids': FieldValue.arrayUnion([uid]),
           'joinedWithCode': code, // dibaca Security Rules untuk validasi
+          'activeInviteCode': null, // cabut kode aktif setelah terpakai
         })
         ..update(inviteRef, {
           'usedBy': uid,
@@ -185,13 +213,15 @@ class ProfileRepository {
     }
   }
 
-  /// Menghapus pasangan dari profil (hanya untuk pemilik profil).
+  /// Menghapus pasangan dari profil (hanya untuk pemilik profil) sekaligus
+  /// mencabut kode undangan aktif agar tidak dapat dipakai ulang tanpa izin.
   Future<void> removePartner({
     required String profileId,
     required String ownerUid,
   }) {
     return _profile(profileId).update({
       'memberUids': [ownerUid],
+      'activeInviteCode': null,
     });
   }
 
@@ -256,18 +286,23 @@ class ProfileRepository {
         .doc(profileId)
         .collection('interactions')
         .doc();
-    final createdUtc = (now ?? DateTime.now()).toUtc();
-    final createdTimestamp = Timestamp.fromDate(createdUtc);
+    final Object createdValue = now != null
+        ? Timestamp.fromDate(now.toUtc())
+        : FieldValue.serverTimestamp();
+    final sanitizedNote = customNote == null
+        ? null
+        : _sanitizeCodePoints(customNote, maxCustomNoteCodePoints);
     final interactionMap = <String, dynamic>{
       'senderUid': senderUid,
-      'senderName': senderName,
-      'emoji': emoji,
-      'text': text,
-      'customNote': customNote,
+      'senderName': _sanitizeCodePoints(senderName, maxNameCodePoints),
+      'emoji': _sanitizeCodePoints(emoji, maxEmojiCodePoints),
+      'text': _sanitizeCodePoints(text, maxInteractionTextCodePoints),
+      'customNote':
+          (sanitizedNote == null || sanitizedNote.isEmpty) ? null : sanitizedNote,
       'replyEmoji': null,
       'replyText': null,
       'repliedAt': null,
-      'createdAt': createdTimestamp,
+      'createdAt': createdValue,
       'isRead': false,
     };
     await interactionRef.set(interactionMap);
@@ -282,7 +317,9 @@ class ProfileRepository {
     required String replyText,
     DateTime? now,
   }) async {
-    final repliedTimestamp = Timestamp.fromDate((now ?? DateTime.now()).toUtc());
+    final Object repliedValue = now != null
+        ? Timestamp.fromDate(now.toUtc())
+        : FieldValue.serverTimestamp();
     final interactionRef = _db
         .collection('profiles')
         .doc(profileId)
@@ -290,9 +327,9 @@ class ProfileRepository {
         .doc(interactionId);
 
     await interactionRef.update({
-      'replyEmoji': replyEmoji,
-      'replyText': replyText,
-      'repliedAt': repliedTimestamp,
+      'replyEmoji': _sanitizeCodePoints(replyEmoji, maxEmojiCodePoints),
+      'replyText': _sanitizeCodePoints(replyText, maxInteractionTextCodePoints),
+      'repliedAt': repliedValue,
       'isRead': true,
     });
   }
@@ -300,10 +337,17 @@ class ProfileRepository {
   Future<void> addCustomSticker({
     required String profileId,
     required CustomCoupleSticker sticker,
-  }) =>
-      _profile(profileId).update({
-        'customStickers': FieldValue.arrayUnion([sticker.toMap()]),
-      });
+  }) {
+    final sanitized = CustomCoupleSticker(
+      id: _sanitizeCodePoints(sticker.id, 64),
+      emoji: _sanitizeCodePoints(sticker.emoji, maxEmojiCodePoints),
+      text: _sanitizeCodePoints(sticker.text, 60),
+      isReply: sticker.isReply,
+    );
+    return _profile(profileId).update({
+      'customStickers': FieldValue.arrayUnion([sanitized.toMap()]),
+    });
+  }
 
   Future<void> deleteCustomSticker({
     required String profileId,
@@ -312,9 +356,10 @@ class ProfileRepository {
     final profileRef = _profile(profileId);
     await _db.runTransaction((tx) async {
       final doc = await tx.get(profileRef);
+      if (!doc.exists || doc.data() == null) return;
       final list = List<Map<String, dynamic>>.from(
-        (doc.data()?['customStickers'] as List? ?? const [])
-            .whereType<Map>()
+        (doc.data()?['customStickers'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map<Object?, Object?>>()
             .map((e) => Map<String, dynamic>.from(e)),
       );
       list.removeWhere((item) => item['id'] == stickerId);
@@ -375,17 +420,21 @@ class ProfileRepository {
     String? name,
     String? partnerName,
     DateTime? anniversaryDate,
+    bool clearAnniversaryDate = false,
     MascotCharacter? selectedMascot,
     PartnerAvatar? partnerAvatar,
   }) {
     final updates = <String, dynamic>{};
     if (name != null) {
-      updates['name'] = name.trim();
+      updates['name'] = _sanitizeCodePoints(name, maxNameCodePoints);
     }
     if (partnerName != null) {
-      updates['partnerName'] = partnerName.trim();
+      updates['partnerName'] =
+          _sanitizeCodePoints(partnerName, maxNameCodePoints);
     }
-    if (anniversaryDate != null) {
+    if (clearAnniversaryDate) {
+      updates['anniversaryDate'] = null;
+    } else if (anniversaryDate != null) {
       updates['anniversaryDate'] = dateKey(anniversaryDate);
     }
     if (selectedMascot != null) {

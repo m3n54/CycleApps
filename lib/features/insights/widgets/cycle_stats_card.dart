@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/cycle_phase.dart';
 import '../../../domain/cycle_predictor.dart';
 import '../../../domain/date_formatters.dart';
 import '../../../state/providers.dart';
@@ -203,6 +204,9 @@ class _PeriodHistoryRow extends StatelessWidget {
     final maxDays = (targetLength * 2).clamp(7, 14);
     final progress = (lengthDays / maxDays).clamp(0.15, 1.0);
 
+    final menstrualColor =
+        CycleColors.adaptiveForPhase(context, CyclePhase.menstrual);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -225,7 +229,7 @@ class _PeriodHistoryRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: CycleColors.phaseMenstrual,
+                  color: menstrualColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -238,10 +242,9 @@ class _PeriodHistoryRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 7,
-            backgroundColor: CycleColors.phaseMenstrual.withValues(alpha: 0.12),
-            valueColor: const AlwaysStoppedAnimation<Color>(
-              CycleColors.phaseMenstrual,
-            ),
+            semanticsLabel: 'Durasi haid $dateRange, $lengthDays hari',
+            backgroundColor: menstrualColor.withValues(alpha: 0.14),
+            valueColor: AlwaysStoppedAnimation<Color>(menstrualColor),
           ),
         ),
       ],

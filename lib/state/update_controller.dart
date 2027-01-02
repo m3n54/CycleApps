@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 
 import '../data/app_updater_service.dart';
 
@@ -69,7 +68,9 @@ class AppUpdateState {
     String? version,
     bool? isShorebirdAvailable,
     int? currentPatchNumber,
+    bool clearCurrentPatchNumber = false,
     int? nextPatchNumber,
+    bool clearNextPatchNumber = false,
     AppReleaseInfo? releaseInfo,
     bool clearReleaseInfo = false,
     int? downloadProgress,
@@ -80,8 +81,12 @@ class AppUpdateState {
     return AppUpdateState(
       version: version ?? this.version,
       isShorebirdAvailable: isShorebirdAvailable ?? this.isShorebirdAvailable,
-      currentPatchNumber: currentPatchNumber ?? this.currentPatchNumber,
-      nextPatchNumber: nextPatchNumber ?? this.nextPatchNumber,
+      currentPatchNumber: clearCurrentPatchNumber
+          ? null
+          : (currentPatchNumber ?? this.currentPatchNumber),
+      nextPatchNumber: clearNextPatchNumber
+          ? null
+          : (nextPatchNumber ?? this.nextPatchNumber),
       releaseInfo: clearReleaseInfo ? null : (releaseInfo ?? this.releaseInfo),
       downloadProgress: downloadProgress ?? this.downloadProgress,
       phase: phase ?? this.phase,
@@ -104,22 +109,34 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   final AppUpdaterService _service;
 
   Future<void> _initialize() async {
+    String currentVersion = state.version;
+    try {
+      currentVersion = await _service.readCurrentVersion();
+    } catch (_) {}
+
     final available = _service.isAvailable;
     if (!available) {
       if (!mounted) return;
       state = state.copyWith(
+        version: currentVersion,
         isShorebirdAvailable: false,
+        clearReleaseInfo: true,
         phase: AppUpdatePhase.unavailable,
         statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
       );
       return;
     }
 
-    final currentPatch = await _service.readCurrentPatchNumber();
-    final nextPatch = await _service.readNextPatchNumber();
+    int? currentPatch;
+    int? nextPatch;
+    try {
+      currentPatch = await _service.readCurrentPatchNumber();
+      nextPatch = await _service.readNextPatchNumber();
+    } catch (_) {}
     if (!mounted) return;
 
     state = state.copyWith(
+      version: currentVersion,
       isShorebirdAvailable: true,
       currentPatchNumber: currentPatch,
       nextPatchNumber: nextPatch,
@@ -136,6 +153,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
       if (!mounted) return state;
       state = state.copyWith(
         isShorebirdAvailable: false,
+        clearReleaseInfo: true,
         phase: AppUpdatePhase.unavailable,
         statusMessage: 'Pengecekan pembaruan tidak aktif pada platform ini.',
       );
@@ -150,6 +168,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
     );
 
     try {
+      final currentVersion = await _service.readCurrentVersion();
       final currentPatch = await _service.readCurrentPatchNumber();
       final status = await _service.checkForUpdate(forceServer: manual);
       final nextPatch = await _service.readNextPatchNumber();
@@ -159,6 +178,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
       switch (status) {
         case UpdateStatus.outdated:
           state = state.copyWith(
+            version: currentVersion,
             currentPatchNumber: currentPatch,
             nextPatchNumber: nextPatch,
             releaseInfo: releaseInfo,
@@ -173,6 +193,7 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
           );
         case UpdateStatus.restartRequired:
           state = state.copyWith(
+            version: currentVersion,
             currentPatchNumber: currentPatch,
             nextPatchNumber: nextPatch,
             releaseInfo: releaseInfo,
@@ -186,16 +207,19 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
           );
         case UpdateStatus.upToDate:
           state = state.copyWith(
+            version: currentVersion,
             currentPatchNumber: currentPatch,
             nextPatchNumber: nextPatch,
             clearReleaseInfo: true,
             phase: AppUpdatePhase.upToDate,
             statusMessage:
-                'Aplikasi Siklus sudah menggunakan versi terbaru (v${state.version}).',
+                'Aplikasi Siklus sudah menggunakan versi terbaru (v$currentVersion).',
           );
         case UpdateStatus.unavailable:
           state = state.copyWith(
+            version: currentVersion,
             currentPatchNumber: currentPatch,
+            clearReleaseInfo: true,
             phase: AppUpdatePhase.unavailable,
             statusMessage:
                 'Layanan pembaruan belum tersedia pada perangkat ini.',

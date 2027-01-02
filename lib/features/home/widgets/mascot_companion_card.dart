@@ -92,7 +92,7 @@ class _MascotCompanionCardState extends State<MascotCompanionCard>
     setState(() {
       _quoteIndex++;
     });
-    if (!_isTestEnv) {
+    if (!_isTestEnv && !MediaQuery.disableAnimationsOf(context)) {
       _bounceController.forward(from: 0);
     }
   }

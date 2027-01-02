@@ -132,9 +132,9 @@ void main() {
 
     expect(find.byType(MascotCompanionCard), findsOneWidget);
     expect(find.byType(ClayAvatarView), findsOneWidget);
-    expect(find.textContaining('Boba Imut • Mode Manja'), findsOneWidget);
+    expect(find.textContaining('Boba Imut • Mode Ceria'), findsOneWidget);
     expect(
-      find.textContaining('Boba Imut di sini untuk menemanimu tanpa syarat'),
+      find.textContaining('Boba Imut senang melihatmu berada di ritme yang baik'),
       findsOneWidget,
     );
 

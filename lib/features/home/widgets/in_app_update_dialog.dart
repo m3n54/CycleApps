@@ -15,6 +15,8 @@ class InAppUpdateDialog extends StatelessWidget {
   final VoidCallback onDownload;
   final VoidCallback onDismiss;
 
+  static bool _isShowing = false;
+
   static Future<void> showIfAvailable({
     required BuildContext context,
     required AppUpdateState updateState,
@@ -22,29 +24,37 @@ class InAppUpdateDialog extends StatelessWidget {
     required VoidCallback onDismiss,
   }) async {
     final isForced = updateState.isForceUpdate;
-    if (updateState.phase != AppUpdatePhase.updateAvailable ||
+    if (_isShowing ||
+        updateState.phase != AppUpdatePhase.updateAvailable ||
         (updateState.bannerDismissed && !isForced)) {
       return;
     }
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: !isForced && !updateState.isBusy,
-      builder: (dialogCtx) => PopScope(
-        canPop: !isForced,
-        child: InAppUpdateDialog(
-          updateState: updateState,
-          onDownload: () {
-            Navigator.of(dialogCtx).pop();
-            onDownload();
-          },
-          onDismiss: () {
-            Navigator.of(dialogCtx).pop();
-            onDismiss();
-          },
+    _isShowing = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !isForced && !updateState.isBusy,
+        builder: (dialogCtx) => PopScope(
+          canPop: !isForced,
+          child: InAppUpdateDialog(
+            updateState: updateState,
+            onDownload: () {
+              if (!isForced) {
+                Navigator.of(dialogCtx).pop();
+              }
+              onDownload();
+            },
+            onDismiss: () {
+              Navigator.of(dialogCtx).pop();
+              onDismiss();
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _isShowing = false;
+    }
   }
 
   @override
@@ -95,37 +105,40 @@ class InAppUpdateDialog extends StatelessWidget {
           ),
         ],
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Catatan Pembaruan:',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Catatan Pembaruan:',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                releaseNotes,
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+              ),
             ),
-            child: Text(
-              releaseNotes,
-              style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+            const SizedBox(height: 12),
+            Text(
+              'Aplikasi akan mengunduh dan memasang update otomatis di HP Anda tanpa kehilangan data.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Aplikasi akan mengunduh dan memasang update otomatis di HP Anda tanpa kehilangan data.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         if (!updateState.isForceUpdate)
@@ -137,11 +150,16 @@ class InAppUpdateDialog extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: CycleColors.primary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           onPressed: onDownload,
           icon: const Icon(Icons.download_rounded, size: 18),
-          label: const Text('Perbarui Sekarang', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: const Text(
+            'Perbarui Sekarang',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );

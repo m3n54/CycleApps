@@ -29,7 +29,7 @@ android {
 
     defaultConfig {
         applicationId = "com.menza.siklus"
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -53,8 +53,15 @@ android {
     buildTypes {
         release {
             val releaseConfig = signingConfigs.getByName("release")
-            val isReleaseTask = gradle.startParameter.taskNames.any {
-                it.contains("Release", ignoreCase = true)
+            val isReleaseTask = gradle.startParameter.taskNames.any { task ->
+                val lower = task.lowercase()
+                lower.contains("release") ||
+                    lower == "assemble" ||
+                    lower == "bundle" ||
+                    lower == "build" ||
+                    lower.endsWith(":assemble") ||
+                    lower.endsWith(":bundle") ||
+                    lower.endsWith(":build")
             }
             if (isReleaseTask && releaseConfig.storeFile?.exists() != true) {
                 throw GradleException(

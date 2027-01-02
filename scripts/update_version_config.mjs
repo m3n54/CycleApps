@@ -10,20 +10,49 @@ const ALLOWED_HOSTS = new Set([
   'cycleapps-nata.firebaseapp.com',
 ]);
 
-const ALLOWED_GITHUB_PREFIX = '/m3n54/cycleapps/releases/download/';
-const ALLOWED_FIREBASE_STORAGE_PREFIX = '/v0/b/cycleapps-nata.firebasestorage.app/o/';
+// Canonical strict allowlist regexes matching lib/data/app_updater_service.dart
+const GITHUB_APK_PATH_REGEX =
+  /^\/m3n54\/cycleapps\/releases\/download\/[a-z0-9._-]+\/[a-z0-9._-]+\.apk$/;
+const FIREBASE_STORAGE_APK_PATH_REGEX =
+  /^\/v0\/b\/cycleapps-nata\.firebasestorage\.app\/o\/(?:[a-z0-9._-]+|%2f)+\.apk$/;
+const HOSTING_APK_PATH_REGEX =
+  /^\/(?:[a-z0-9_-]+\/)*[a-z0-9._-]+\.apk$/;
 
 const SHA256_REGEX = /^[a-fA-F0-9]{64}$/;
 
-function verifyDartVersionParity(versionName, versionCode) {
+function verifyVersionParity(versionName, versionCode) {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  // 1. Fail-closed check against pubspec.yaml
+  const pubspecSrc = readFileSync(join(rootDir, 'pubspec.yaml'), 'utf8');
+  const pubspecMatch = pubspecSrc.match(/^version:\s*([^\s+]+)\+(\d+)/m);
+  if (!pubspecMatch) {
+    console.error('Error: Tidak dapat membaca field version dari pubspec.yaml.');
+    process.exit(1);
+  }
+  const pubspecVer = pubspecMatch[1];
+  const pubspecCode = Number.parseInt(pubspecMatch[2], 10);
+  if (pubspecVer !== versionName || pubspecCode !== versionCode) {
+    console.error(
+      `Error: Ketidakcocokan versi pubspec.yaml! Target rilis ${versionName}+${versionCode}, ` +
+        `sedangkan pubspec.yaml masih ${pubspecVer}+${pubspecCode}.`,
+    );
+    process.exit(1);
+  }
+
+  // 2. Fail-closed check against lib/data/app_updater_service.dart fallback constants
   const updaterSrc = readFileSync(
     join(rootDir, 'lib', 'data', 'app_updater_service.dart'),
     'utf8',
   );
   const verMatch = updaterSrc.match(/APP_VERSION',\s*defaultValue:\s*'([^']+)'/);
   const codeMatch = updaterSrc.match(/APP_VERSION_CODE',\s*defaultValue:\s*(\d+)/);
-  if (!verMatch || !codeMatch) return;
+  if (!verMatch || !codeMatch) {
+    console.error(
+      'Error: Tidak dapat memverifikasi konstanta APP_VERSION / APP_VERSION_CODE di lib/data/app_updater_service.dart.',
+    );
+    process.exit(1);
+  }
   const dartVer = verMatch[1];
   const dartCode = Number.parseInt(codeMatch[1], 10);
   if (dartVer !== versionName || dartCode !== versionCode) {
@@ -53,12 +82,28 @@ function readPubspecVersion() {
   return { versionName: '', versionCode: Number.NaN };
 }
 
-function readNextArg(args, index, flagName) {
+function splitInlineArg(rawArg) {
+  const eqIndex = rawArg.indexOf('=');
+  if (eqIndex === -1) return { flag: rawArg, inlineValue: null };
+  return {
+    flag: rawArg.slice(0, eqIndex),
+    inlineValue: rawArg.slice(eqIndex + 1),
+  };
+}
+
+function readArgValue(args, index, flagName, inlineValue) {
+  if (inlineValue !== null) {
+    if (!inlineValue.length) {
+      console.error(`Error: Opsi ${flagName} memerlukan nilai.`);
+      process.exit(1);
+    }
+    return { value: inlineValue, consumedNext: false };
+  }
   if (index + 1 >= args.length || args[index + 1].startsWith('--')) {
     console.error(`Error: Opsi ${flagName} memerlukan nilai.`);
     process.exit(1);
   }
-  return args[index + 1];
+  return { value: args[index + 1], consumedNext: true };
 }
 
 function parseArgs() {
@@ -74,34 +119,70 @@ function parseArgs() {
   };
 
   for (let i = 0; i < args.length; i++) {
-    switch (args[i]) {
+    const { flag, inlineValue } = splitInlineArg(args[i]);
+    switch (flag) {
       case '--versionCode': {
-        const raw = readNextArg(args, i, '--versionCode');
-        i++;
+        const { value: raw, consumedNext } = readArgValue(
+          args,
+          i,
+          '--versionCode',
+          inlineValue,
+        );
+        if (consumedNext) i++;
         if (!/^\d+$/.test(raw)) {
-          console.error(`Error: --versionCode harus bilangan bulat positif, diterima "${raw}".`);
+          console.error(
+            `Error: --versionCode harus bilangan bulat positif, diterima "${raw}".`,
+          );
           process.exit(1);
         }
         options.versionCode = Number.parseInt(raw, 10);
         break;
       }
-      case '--versionName':
-        options.versionName = readNextArg(args, i, '--versionName').trim();
-        i++;
+      case '--versionName': {
+        const { value, consumedNext } = readArgValue(
+          args,
+          i,
+          '--versionName',
+          inlineValue,
+        );
+        if (consumedNext) i++;
+        options.versionName = value.trim();
         break;
-      case '--downloadUrl':
-        options.downloadUrl = readNextArg(args, i, '--downloadUrl').trim();
-        i++;
+      }
+      case '--downloadUrl': {
+        const { value, consumedNext } = readArgValue(
+          args,
+          i,
+          '--downloadUrl',
+          inlineValue,
+        );
+        if (consumedNext) i++;
+        options.downloadUrl = value.trim();
         break;
-      case '--sha256':
-        options.sha256 = readNextArg(args, i, '--sha256').trim().toLowerCase();
-        i++;
+      }
+      case '--sha256': {
+        const { value, consumedNext } = readArgValue(
+          args,
+          i,
+          '--sha256',
+          inlineValue,
+        );
+        if (consumedNext) i++;
+        options.sha256 = value.trim().toLowerCase();
         break;
+      }
       case '--notes':
-      case '--releaseNotes':
-        options.releaseNotes = readNextArg(args, i, args[i]).trim();
-        i++;
+      case '--releaseNotes': {
+        const { value, consumedNext } = readArgValue(
+          args,
+          i,
+          flag,
+          inlineValue,
+        );
+        if (consumedNext) i++;
+        options.releaseNotes = value.trim();
         break;
+      }
       case '--force':
         options.forceUpdate = true;
         break;
@@ -130,6 +211,60 @@ Opsi:
   return options;
 }
 
+function isTrustedDownloadUrl(rawUrl) {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+
+  const rawLower = trimmed.toLowerCase();
+  if (
+    rawLower.includes('\\') ||
+    rawLower.includes('..') ||
+    rawLower.includes('%2e') ||
+    rawLower.includes('%5c') ||
+    rawLower.includes('%25') ||
+    rawLower.includes('%00')
+  ) {
+    return false;
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  const host = parsedUrl.hostname.toLowerCase();
+  if (
+    parsedUrl.protocol !== 'https:' ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    (parsedUrl.port && parsedUrl.port !== '443') ||
+    parsedUrl.hash ||
+    !ALLOWED_HOSTS.has(host)
+  ) {
+    return false;
+  }
+
+  // Extract raw pathname before WHATWG URL normalization hides traversal segments
+  const schemeEnd = trimmed.indexOf('://');
+  if (schemeEnd === -1) return false;
+  const pathStart = trimmed.indexOf('/', schemeEnd + 3);
+  if (pathStart === -1) return false;
+  const rawAfterHost = trimmed.slice(pathStart);
+  const rawPath = rawAfterHost.split(/[?#]/)[0].toLowerCase();
+
+  if (host === 'github.com') {
+    if (parsedUrl.search) return false;
+    return GITHUB_APK_PATH_REGEX.test(rawPath);
+  }
+  if (host === 'firebasestorage.googleapis.com') {
+    return FIREBASE_STORAGE_APK_PATH_REGEX.test(rawPath);
+  }
+  if (parsedUrl.search) return false;
+  return HOSTING_APK_PATH_REGEX.test(rawPath);
+}
+
 function validateOptions(options) {
   if (!Number.isInteger(options.versionCode) || options.versionCode <= 0) {
     console.error('Error: --versionCode harus bilangan bulat positif.');
@@ -139,43 +274,17 @@ function validateOptions(options) {
     console.error('Error: --versionName wajib diisi.');
     process.exit(1);
   }
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(options.downloadUrl);
-  } catch {
-    console.error('Error: --downloadUrl wajib berupa URL HTTPS yang valid.');
-    process.exit(1);
-  }
-  const rawLower = options.downloadUrl.toLowerCase();
-  const host = parsedUrl.hostname.toLowerCase();
-  const pathLower = parsedUrl.pathname.toLowerCase();
-  if (
-    parsedUrl.protocol !== 'https:' ||
-    parsedUrl.username ||
-    parsedUrl.password ||
-    (parsedUrl.port && parsedUrl.port !== '443') ||
-    rawLower.includes('..') ||
-    rawLower.includes('%2e%2e') ||
-    !ALLOWED_HOSTS.has(host)
-  ) {
+  if (!isTrustedDownloadUrl(options.downloadUrl)) {
     console.error(
-      `Error: --downloadUrl harus HTTPS yang valid (tanpa userinfo/traversal) pada host tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
+      `Error: --downloadUrl wajib berupa URL HTTPS .apk yang kanonis dan tepercaya (${[...ALLOWED_HOSTS].join(', ')}).`,
     );
-    process.exit(1);
-  }
-  if (host === 'github.com' && (!pathLower.startsWith(ALLOWED_GITHUB_PREFIX) || !pathLower.endsWith('.apk'))) {
-    console.error(`Error: URL GitHub harus diawali ${ALLOWED_GITHUB_PREFIX} dan berakhiran .apk.`);
-    process.exit(1);
-  }
-  if (host === 'firebasestorage.googleapis.com' && !pathLower.startsWith(ALLOWED_FIREBASE_STORAGE_PREFIX)) {
-    console.error(`Error: URL Firebase Storage harus berada di bucket cycleapps-nata.`);
     process.exit(1);
   }
   if (!SHA256_REGEX.test(options.sha256)) {
     console.error('Error: --sha256 wajib berupa 64 karakter hex SHA-256.');
     process.exit(1);
   }
-  verifyDartVersionParity(options.versionName, options.versionCode);
+  verifyVersionParity(options.versionName, options.versionCode);
 }
 
 async function resolveAccessToken() {
@@ -183,12 +292,28 @@ async function resolveAccessToken() {
     return process.env.FIREBASE_ACCESS_TOKEN.trim();
   }
 
-  const configPath = join(homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const configData = JSON.parse(readFileSync(configPath, 'utf8'));
-  const accessToken = configData.tokens?.access_token;
+  const xdgConfig = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  const configPath = join(xdgConfig, 'configstore', 'firebase-tools.json');
+  let configData;
+  try {
+    configData = JSON.parse(readFileSync(configPath, 'utf8'));
+  } catch (err) {
+    throw new Error(
+      `Gagal membaca konfigurasi Firebase CLI (${configPath}): ${err.message}. ` +
+        'Set FIREBASE_ACCESS_TOKEN (disarankan dari service account) atau jalankan `firebase login`.',
+    );
+  }
+
+  const tokens = configData.tokens;
+  const accessToken = tokens?.access_token;
   if (!accessToken) {
     throw new Error(
       'Token otentikasi tidak ditemukan. Set FIREBASE_ACCESS_TOKEN (disarankan dari service account) atau jalankan `firebase login`.',
+    );
+  }
+  if (typeof tokens?.expires_at === 'number' && Date.now() >= tokens.expires_at) {
+    throw new Error(
+      'Token akses Firebase CLI sudah kedaluwarsa. Jalankan `firebase login --reauth` atau set FIREBASE_ACCESS_TOKEN baru.',
     );
   }
   return accessToken;
@@ -219,6 +344,7 @@ async function main() {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {

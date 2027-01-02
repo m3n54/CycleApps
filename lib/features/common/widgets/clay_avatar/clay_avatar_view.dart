@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:siklus/domain/avatar_config.dart';
@@ -36,73 +37,131 @@ class ClayAvatarView extends StatefulWidget {
 
 class _ClayAvatarViewState extends State<ClayAvatarView>
     with SingleTickerProviderStateMixin {
-  static const Duration _blinkInterval = Duration(milliseconds: 4200);
+  static const int _minBlinkMs = 3800;
+  static const int _maxBlinkMs = 5200;
   static const Duration _blinkDuration = Duration(milliseconds: 180);
 
+  final Random _jitterRandom = Random();
   Timer? _blinkTimer;
   AnimationController? _blinkController;
   Animation<double>? _blinkAnimation;
+  AppLifecycleListener? _lifecycleListener;
+
+  bool _tickerEnabled = true;
+  bool _disableAnimations = false;
+  bool _appResumed = true;
 
   bool get _isTestBinding =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
-  bool get _shouldAnimateBlink {
-    if (!widget.enableBlink) return false;
-    if (_isTestBinding) return false;
-    if (!TickerMode.valuesOf(context).enabled) return false;
-    if (MediaQuery.disableAnimationsOf(context)) return false;
-    return true;
+  bool get _canBlink =>
+      widget.enableBlink &&
+      !_isTestBinding &&
+      _tickerEnabled &&
+      !_disableAnimations &&
+      _appResumed;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        if (!mounted) return;
+        _appResumed = true;
+        _syncBlinkAnimation();
+      },
+      onInactive: _pauseBlinkForLifecycle,
+      onPause: _pauseBlinkForLifecycle,
+      onHide: _pauseBlinkForLifecycle,
+    );
+  }
+
+  void _pauseBlinkForLifecycle() {
+    _appResumed = false;
+    _cancelBlinkTimer();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _disableAnimations = MediaQuery.disableAnimationsOf(context);
     _syncBlinkAnimation();
   }
 
   @override
   void didUpdateWidget(covariant ClayAvatarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.enableBlink != widget.enableBlink || !_shouldAnimateBlink) {
+    if (oldWidget.enableBlink != widget.enableBlink) {
       _syncBlinkAnimation();
     }
   }
 
-  void _syncBlinkAnimation() {
-    if (_shouldAnimateBlink) {
-      _blinkController ??= AnimationController(
-        vsync: this,
-        duration: _blinkDuration,
-      );
-      _blinkAnimation ??= TweenSequence<double>([
-        TweenSequenceItem(
-          tween: Tween<double>(begin: 0.0, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeIn)),
-          weight: 50,
-        ),
-        TweenSequenceItem(
-          tween: Tween<double>(begin: 1.0, end: 0.0)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 50,
-        ),
-      ]).animate(_blinkController!);
+  void _cancelBlinkTimer() {
+    _blinkTimer?.cancel();
+    _blinkTimer = null;
+  }
 
-      _blinkTimer ??= Timer.periodic(_blinkInterval, (_) {
-        if (!mounted || !_shouldAnimateBlink) return;
-        _blinkController?.forward(from: 0);
-      });
+  void _scheduleNextBlink() {
+    _cancelBlinkTimer();
+    if (!_canBlink) return;
+    final delayMs =
+        _minBlinkMs + _jitterRandom.nextInt(_maxBlinkMs - _minBlinkMs + 1);
+    _blinkTimer = Timer(Duration(milliseconds: delayMs), () {
+      if (!mounted || !_canBlink) return;
+      _blinkController?.forward(from: 0);
+    });
+  }
+
+  void _handleBlinkStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && _canBlink) {
+      _scheduleNextBlink();
+    }
+  }
+
+  void _syncBlinkAnimation() {
+    if (_canBlink) {
+      if (_blinkController == null) {
+        final controller = AnimationController(
+          vsync: this,
+          duration: _blinkDuration,
+        )..addStatusListener(_handleBlinkStatus);
+        _blinkController = controller;
+        _blinkAnimation = TweenSequence<double>([
+          TweenSequenceItem(
+            tween: Tween<double>(begin: 0.0, end: 1.0)
+                .chain(CurveTween(curve: Curves.easeIn)),
+            weight: 50,
+          ),
+          TweenSequenceItem(
+            tween: Tween<double>(begin: 1.0, end: 0.0)
+                .chain(CurveTween(curve: Curves.easeOut)),
+            weight: 50,
+          ),
+        ]).animate(controller);
+      }
+      if (_blinkTimer == null && !(_blinkController?.isAnimating ?? false)) {
+        _scheduleNextBlink();
+      }
     } else {
-      _blinkTimer?.cancel();
-      _blinkTimer = null;
-      _blinkController?.stop();
-      _blinkController?.value = 0.0;
+      _cancelBlinkTimer();
+      if (!widget.enableBlink && _blinkController != null) {
+        _blinkController?.removeStatusListener(_handleBlinkStatus);
+        _blinkController?.dispose();
+        _blinkController = null;
+        _blinkAnimation = null;
+      } else {
+        _blinkController?.stop();
+        _blinkController?.value = 0.0;
+      }
     }
   }
 
   @override
   void dispose() {
-    _blinkTimer?.cancel();
-    _blinkTimer = null;
+    _cancelBlinkTimer();
+    _lifecycleListener?.dispose();
+    _blinkController?.removeStatusListener(_handleBlinkStatus);
     _blinkController?.dispose();
     super.dispose();
   }
@@ -140,6 +199,8 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
             ),
           );
 
+    // Isolasi RepaintBoundary hanya untuk avatar berkedip atau berukuran besar (>= 80px)
+    // agar thumbnail statis 44px di Studio tidak membebani pool RenderTarget Impeller.
     final useRepaintBoundary = widget.enableBlink || widget.size >= 80;
     final showShadow = widget.size > 32;
 
@@ -209,6 +270,7 @@ class _ClayAvatarViewState extends State<ClayAvatarView>
                     child: ExcludeSemantics(
                       child: Text(
                         widget.badgeEmoji!,
+                        textScaler: TextScaler.noScaling,
                         style: const TextStyle(fontSize: 13, height: 1.0),
                       ),
                     ),
